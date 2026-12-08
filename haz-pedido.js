@@ -55,6 +55,10 @@
     (v === 'domicilio' ? $('#direccion') : v === 'otra' ? $('#otra') : null)?.focus();
     ocultarError();
   }));
+  document.querySelectorAll('input[name="vendedor"]').forEach(r => r.addEventListener('change', () => {
+    document.querySelectorAll('.vend-nombre').forEach(e => e.textContent = P.VENDEDORES[valorRadio('vendedor')].nombre);
+    ocultarError();
+  }));
   document.querySelectorAll('input[name="pago"]').forEach(r => r.addEventListener('change', () => {
     $('#nota-transferencia').hidden = valorRadio('pago') !== 'transferencia';
     ocultarError();
@@ -89,10 +93,12 @@
       otra: $('#otra').value.trim(),
       pago: valorRadio('pago'),
       notas: $('#notas').value.trim(),
+      vendedor: valorRadio('vendedor'),
       cantidades: { ...cantidades },
       pays: n
     };
     if (n === 0) return mostrarError('Elige al menos un pay 🙂', cont);
+    if (!P.VENDEDORES[d.vendedor]) return mostrarError('Elige con quién haces tu pedido: Cristi u Omar.', document.querySelector('input[name="vendedor"]'));
     if (d.nombre.length < 2) return mostrarError('Escribe tu nombre.', $('#nombre'));
     if (d.telefono.length !== 10) return mostrarError('Escribe tu WhatsApp a 10 dígitos.', $('#telefono'));
     if (!d.entrega) return mostrarError('Elige cómo te los hacemos llegar.', document.querySelector('input[name="entrega"]'));
@@ -105,7 +111,7 @@
   const telBonito = t => t.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
   const primerNombre = n => n.split(' ')[0];
   const detalleEntrega = d => d.entrega === 'domicilio' ? `${P.ENTREGAS.domicilio}: ${d.direccion}`
-    : d.entrega === 'otra' ? `${P.ENTREGAS.otra}: ${d.otra}` : P.ENTREGAS.omar;
+    : d.entrega === 'otra' ? `${P.ENTREGAS.otra}: ${d.otra}` : `${P.ENTREGAS.recoger} con ${P.VENDEDORES[d.vendedor].nombre}`;
 
   /* ---------- Revisar y confirmar ---------- */
   const dlg = $('#confirmar');
@@ -130,7 +136,7 @@
     $('#conf-bolsitas').textContent = `${n} ${n === 1 ? 'pay' : 'pays'} en ${b} ${b === 1 ? 'bolsita' : 'bolsitas'}`;
     $('#conf-total').textContent = P.dinero(P.total(n));
     const dl = $('#conf-datos'); dl.innerHTML = '';
-    [['Nombre', d.nombre], ['WhatsApp', telBonito(d.telefono)], ['Entrega', detalleEntrega(d)], ['Pago', P.PAGOS[d.pago]], ...(d.notas ? [['Notas', d.notas]] : [])]
+    [['Pedido con', P.VENDEDORES[d.vendedor].nombre], ['Nombre', d.nombre], ['WhatsApp', telBonito(d.telefono)], ['Entrega', detalleEntrega(d)], ['Pago', P.PAGOS[d.pago]], ...(d.notas ? [['Notas', d.notas]] : [])]
       .forEach(([k, v]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); });
     $('#conf-error').hidden = true;
     $('#si-confirmo').disabled = false;
@@ -146,7 +152,7 @@
     const btn = $('#si-confirmo');
     btn.disabled = true; btn.textContent = 'Guardando tu pedido…';
     const envio = {
-      nombre: datos.nombre, telefono: datos.telefono,
+      vendedor: datos.vendedor, nombre: datos.nombre, telefono: datos.telefono,
       queso: datos.cantidades.queso, zarzamora: datos.cantidades.zarzamora,
       chocolate: datos.cantidades.chocolate, elote: datos.cantidades.elote,
       entrega: datos.entrega, detalle: datos.entrega === 'domicilio' ? datos.direccion : datos.entrega === 'otra' ? datos.otra : '',
@@ -179,8 +185,7 @@
     const d = datos, n = d.pays;
     const lineas = P.SABORES.filter(s => d.cantidades[s.id] > 0).map(s => `• ${d.cantidades[s.id]} de ${s.nombre}`);
     return [
-      `¡Hola, ${para}! 💗 Soy ${d.nombre} y acabo de hacer mi pedido de pays.`,
-      `Folio: ${folio}`,
+      `¡Hola, ${para}! 💗 Soy ${d.nombre} y te hice mi pedido de pays (folio ${folio}). Quiero:`,
       '',
       ...lineas,
       '',
@@ -202,9 +207,9 @@
     $('#gracias-titulo').textContent = `¡Gracias, ${primerNombre(d.nombre)}!`;
     $('#gracias-texto').textContent = `Ya tenemos tu pedido de ${d.pays} ${d.pays === 1 ? 'pay' : 'pays'} por ${P.dinero(P.total(d.pays))}. Te escribimos pronto para la entrega.`;
     $('#folio').textContent = folio;
-    const [cristi, omar] = P.WHATSAPP;
-    $('#wa-cristi').href = `https://wa.me/${cristi.numero}?text=${encodeURIComponent(mensajeWhatsApp(folio, cristi.nombre))}`;
-    $('#wa-omar').href = `https://wa.me/${omar.numero}?text=${encodeURIComponent(mensajeWhatsApp(folio, omar.nombre))}`;
+    const V = P.VENDEDORES[d.vendedor];
+    $('#wa-1').textContent = `Enviar mi pedido a ${V.nombre}`;
+    $('#wa-1').href = `https://wa.me/${V.numero}?text=${encodeURIComponent(mensajeWhatsApp(folio, V.nombre))}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

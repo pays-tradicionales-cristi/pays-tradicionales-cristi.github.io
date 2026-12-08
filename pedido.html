@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilos.css?v=1">
-<link rel="stylesheet" href="panel.css?v=1">
+<link rel="stylesheet" href="panel.css?v=2">
 </head>
 <body class="panel-body">
 
@@ -77,6 +77,7 @@
         <span id="res-bolsitas">0 bolsitas</span>
         <b id="res-dinero">$0</b>
       </div>
+      <p id="por-vendedor" class="por-vendedor"></p>
 
       <div class="acciones">
         <button class="boton" id="pdf">📄 PDF para la micro empresa</button>
@@ -89,15 +90,20 @@
 
     <section>
       <h2 class="lista-tit" id="lista-tit">Pedidos</h2>
+      <div class="quien" role="group" aria-label="Ver pedidos de">
+        <button data-q="todos" aria-pressed="true">Todos</button>
+        <button data-q="Cristi" aria-pressed="false">Clientes de Cristi</button>
+        <button data-q="Omar" aria-pressed="false">Clientes de Omar</button>
+      </div>
       <div id="lista" class="lista"></div>
     </section>
   </main>
 </div>
 
-<script src="comun.js?v=1"></script>
+<script src="comun.js?v=3"></script>
 <script src="vendor/jspdf-4.2.1.umd.min.js" defer></script>
 <script src="vendor/jspdf-autotable-5.0.8.min.js" defer></script>
 <script src="vendor/pdf-fonts.js" defer></script>
-<script src="pedido.js?v=1" defer></script>
+<script src="pedido.js?v=2" defer></script>
 </body>
 </html>

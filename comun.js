@@ -1,7 +1,7 @@
 /* Datos compartidos por haz-pedido.html y pedido.html */
 window.PAYS = {
   // URL de la aplicación web de Google Apps Script (termina en /exec). Vacía = modo prueba.
-  RECEPTOR: '',
+  RECEPTOR: 'https://script.google.com/macros/s/AKfycbxDhQFbdYWlq3Dd4FqY_kyXHn1KwwiHvRV1z0MLxynTsp4RaN2umTKOQkzE9kHrGDaCeA/exec',
   ZONA: 'America/Mexico_City',
   SABORES: [
     { id: 'queso', nombre: 'Queso', corto: 'Queso', img: 'img/pay-queso.webp', desc: 'El clásico: suave, cremoso y dorado.' },
@@ -12,12 +12,13 @@ window.PAYS = {
   PRECIO_UNO: 23,
   PRECIO_DOS: 45,
   POR_BOLSITA: 4,
-  WHATSAPP: [
-    { nombre: 'Cristi', numero: '527341584752', texto: '734 158 4752' },
-    { nombre: 'Omar', numero: '527341296565', texto: '734 129 6565' }
-  ],
+  /* Quién compartió el enlace: haz-pedido.html (Cristi) o haz-pedido.html?de=omar (Omar) */
+  VENDEDORES: {
+    cristi: { nombre: 'Cristi', numero: '527341584752', texto: '734 158 4752' },
+    omar: { nombre: 'Omar', numero: '527341296565', texto: '734 129 6565' }
+  },
   ENTREGAS: {
-    omar: 'Paso a recogerlos con Omar',
+    recoger: 'Paso a recogerlos',
     domicilio: 'Me los traes a mi domicilio',
     otra: 'Otra alternativa'
   },

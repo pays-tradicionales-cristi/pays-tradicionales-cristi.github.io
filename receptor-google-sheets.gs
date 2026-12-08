@@ -1,21 +1,22 @@
 /**
  * Receptor de pedidos · Pays Tradicionales Cristi
- * Se pega en Extensiones → Apps Script de la hoja de Google de los pedidos.
+ * Proyecto de Apps Script que escribe en la hoja indicada en ID_LIBRO.
  * - haz-pedido.html: guarda cada pedido en la pestaña "Pedidos" y devuelve su folio.
  * - pedido.html: con la clave correcta devuelve la lista y cambia el estado de los pedidos.
  * La clave real solo vive en el proyecto de Google, nunca en este repositorio.
  */
+const ID_LIBRO = '1K5Zu26aTrCq04LJGrkoI9FfYNuNMYJD9pOyn2ZP08aQ'; // hoja «Pedidos Pays Cristi»
 const HOJA = 'Pedidos';
 const CLAVE_PANEL = 'PON_AQUI_LA_CLAVE';
 const SABORES = ['queso', 'zarzamora', 'chocolate', 'elote'];
-const ENCABEZADOS = ['Folio', 'Fecha', 'Nombre', 'WhatsApp', 'Queso', 'Zarzamora', 'Chocolate', 'Elote',
+const ENCABEZADOS = ['Folio', 'Fecha', 'Cliente de', 'Nombre', 'WhatsApp', 'Queso', 'Zarzamora', 'Chocolate', 'Elote',
   'Total pays', 'Bolsitas', 'Total $', 'Entrega', 'Detalle de entrega', 'Pago', 'Notas', 'Estado', 'Pedido a micro empresa'];
-const ENTREGAS = { omar: 'Paso a recogerlos con Omar', domicilio: 'Me los traes a mi domicilio', otra: 'Otra alternativa' };
-const ENTREGAS_INV = invertir(ENTREGAS);
+const VENDEDORES = { cristi: 'Cristi', omar: 'Omar' };
+const ENTREGAS = { recoger: 'Paso a recogerlos', domicilio: 'Me los traes a mi domicilio', otra: 'Otra alternativa' };
 const PAGOS = { transferencia: 'Transferencia', efectivo: 'Efectivo' };
 const PAGOS_INV = invertir(PAGOS);
 const ESTADOS = ['Pendiente', 'Pedido', 'Entregado', 'Cancelado'];
-const COL = { estado: 16, micro: 17 };
+const COL = { estado: 17, micro: 18 };
 
 function doPost(e) {
   let d;
@@ -32,6 +33,7 @@ function doPost(e) {
 }
 
 function nuevoPedido(d) {
+  const vendedor = VENDEDORES[d.vendedor] || 'Cristi';
   const nombre = limpiar(d.nombre, 80);
   const telefono = String(d.telefono || '').replace(/\D/g, '').slice(-10);
   const cant = SABORES.map(s => Math.max(0, Math.min(60, parseInt(d[s], 10) || 0)));
@@ -46,8 +48,9 @@ function nuevoPedido(d) {
     const hoja = obtenerHoja();
     const folio = 'P-' + ('000' + hoja.getLastRow()).slice(-4); // fila 1 = encabezados
     const total = Math.floor(pays / 2) * 45 + (pays % 2) * 23;
-    hoja.appendRow([folio, new Date(), nombre, telefono, ...cant, pays, Math.ceil(pays / 4), total,
-      ENTREGAS[d.entrega], limpiar(d.detalle, 250), PAGOS[d.pago], limpiar(d.notas, 300), 'Pendiente', '']);
+    const entrega = d.entrega === 'recoger' ? 'Paso a recogerlos con ' + vendedor : ENTREGAS[d.entrega];
+    hoja.appendRow([folio, new Date(), vendedor, nombre, telefono, ...cant, pays, Math.ceil(pays / 4), total,
+      entrega, limpiar(d.detalle, 250), PAGOS[d.pago], limpiar(d.notas, 300), 'Pendiente', '']);
     SpreadsheetApp.flush();
     return responder({ ok: true, folio: folio });
   } catch (err) {
@@ -63,12 +66,12 @@ function lista() {
   const filas = valores.filter(r => r[0] !== '').map(r => ({
     folio: String(r[0]),
     fecha: r[1] instanceof Date ? r[1].toISOString() : String(r[1]),
-    nombre: String(r[2]), telefono: String(r[3]),
-    queso: Number(r[4]) || 0, zarzamora: Number(r[5]) || 0, chocolate: Number(r[6]) || 0, elote: Number(r[7]) || 0,
-    entrega: ENTREGAS_INV[r[11]] || String(r[11]), detalle: String(r[12]),
-    pago: PAGOS_INV[r[13]] || String(r[13]), notas: String(r[14]),
-    estado: ESTADOS.indexOf(String(r[15])) >= 0 ? String(r[15]) : 'Pendiente',
-    pedidoMicro: r[16] instanceof Date ? r[16].toISOString() : String(r[16] || '')
+    vendedor: String(r[2]), nombre: String(r[3]), telefono: String(r[4]),
+    queso: Number(r[5]) || 0, zarzamora: Number(r[6]) || 0, chocolate: Number(r[7]) || 0, elote: Number(r[8]) || 0,
+    entrega: String(r[12]), detalle: String(r[13]),
+    pago: PAGOS_INV[r[14]] || String(r[14]), notas: String(r[15]),
+    estado: ESTADOS.indexOf(String(r[16])) >= 0 ? String(r[16]) : 'Pendiente',
+    pedidoMicro: r[17] instanceof Date ? r[17].toISOString() : String(r[17] || '')
   }));
   return responder({ ok: true, filas: filas, actualizado: new Date().toISOString() });
 }
@@ -102,20 +105,20 @@ function doGet() {
 }
 
 function obtenerHoja() {
-  const libro = SpreadsheetApp.getActiveSpreadsheet();
+  const libro = SpreadsheetApp.openById(ID_LIBRO);
   let hoja = libro.getSheetByName(HOJA);
   if (!hoja) hoja = libro.insertSheet(HOJA);
   if (hoja.getLastRow() === 0) {
     hoja.appendRow(ENCABEZADOS);
     hoja.getRange(1, 1, 1, ENCABEZADOS.length).setFontWeight('bold').setBackground('#a3123f').setFontColor('#ffffff');
     hoja.setFrozenRows(1);
-    hoja.getRange('D:D').setNumberFormat('@');
+    hoja.getRange('E:E').setNumberFormat('@');
     hoja.getRange('B:B').setNumberFormat('dd/mm/yyyy hh:mm');
-    hoja.getRange('Q:Q').setNumberFormat('dd/mm/yyyy hh:mm');
-    hoja.getRange('K:K').setNumberFormat('$#,##0');
-    hoja.setColumnWidth(3, 180);
-    hoja.setColumnWidth(13, 260);
-    hoja.setColumnWidth(15, 220);
+    hoja.getRange('R:R').setNumberFormat('dd/mm/yyyy hh:mm');
+    hoja.getRange('L:L').setNumberFormat('$#,##0');
+    hoja.setColumnWidth(4, 180);
+    hoja.setColumnWidth(14, 260);
+    hoja.setColumnWidth(16, 220);
   }
   return hoja;
 }

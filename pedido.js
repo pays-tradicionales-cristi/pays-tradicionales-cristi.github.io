@@ -3,15 +3,15 @@
   const P = window.PAYS, $ = s => document.querySelector(s);
   const ESTADOS = ['Pendiente', 'Pedido', 'Entregado', 'Cancelado'];
   let clave = sessionStorage.getItem('panel-pays') || '';
-  let filas = [], actualizado = null, filtro = 'Pendiente';
+  let filas = [], actualizado = null, filtro = 'Pendiente', quien = 'todos';
 
   /* ---------- Modo prueba (sin receptor): datos de ejemplo ---------- */
   const hoy = Date.now(), h = n => new Date(hoy - n * 3600e3).toISOString();
   let demo = [
-    { folio: 'P-0001', fecha: h(30), nombre: 'Ana López', telefono: '7341234567', queso: 2, zarzamora: 2, chocolate: 0, elote: 0, entrega: 'domicilio', detalle: 'Calle Morelos 12, Centro', pago: 'transferencia', notas: '', estado: 'Pendiente' },
-    { folio: 'P-0002', fecha: h(20), nombre: 'Luis Pérez', telefono: '7349876543', queso: 0, zarzamora: 1, chocolate: 2, elote: 1, entrega: 'omar', detalle: '', pago: 'efectivo', notas: 'Es para un regalo', estado: 'Pendiente' },
-    { folio: 'P-0003', fecha: h(6), nombre: 'María Torres', telefono: '7345551234', queso: 1, zarzamora: 0, chocolate: 0, elote: 4, entrega: 'otra', detalle: 'Nos vemos en la escuela a la 1', pago: 'efectivo', notas: '', estado: 'Pendiente' },
-    { folio: 'P-0004', fecha: h(70), nombre: 'Jorge Díaz', telefono: '7341112233', queso: 4, zarzamora: 0, chocolate: 0, elote: 0, entrega: 'omar', detalle: '', pago: 'transferencia', notas: '', estado: 'Entregado' }
+    { folio: 'P-0001', fecha: h(30), vendedor: 'Cristi', nombre: 'Ana López', telefono: '7341234567', queso: 2, zarzamora: 2, chocolate: 0, elote: 0, entrega: 'Me los traes a mi domicilio', detalle: 'Calle Morelos 12, Centro', pago: 'transferencia', notas: '', estado: 'Pendiente' },
+    { folio: 'P-0002', fecha: h(20), vendedor: 'Omar', nombre: 'Luis Pérez', telefono: '7349876543', queso: 0, zarzamora: 1, chocolate: 2, elote: 1, entrega: 'Paso a recogerlos con Omar', detalle: '', pago: 'efectivo', notas: 'Es para un regalo', estado: 'Pendiente' },
+    { folio: 'P-0003', fecha: h(6), vendedor: 'Omar', nombre: 'María Torres', telefono: '7345551234', queso: 1, zarzamora: 0, chocolate: 0, elote: 4, entrega: 'Otra alternativa', detalle: 'Nos vemos en la escuela a la 1', pago: 'efectivo', notas: '', estado: 'Pendiente' },
+    { folio: 'P-0004', fecha: h(70), vendedor: 'Cristi', nombre: 'Jorge Díaz', telefono: '7341112233', queso: 4, zarzamora: 0, chocolate: 0, elote: 0, entrega: 'Paso a recogerlos con Cristi', detalle: '', pago: 'transferencia', notas: '', estado: 'Entregado' }
   ];
 
   async function llamar(cuerpo) {
@@ -101,6 +101,12 @@
     pintar();
   }));
 
+  document.querySelectorAll('.quien button').forEach(b => b.addEventListener('click', () => {
+    quien = b.dataset.q;
+    document.querySelectorAll('.quien button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    pintar();
+  }));
+
   function pintar() {
     $('#actualizado').textContent = actualizado ? 'Actualizado ' + fechaCorta(actualizado) : '';
     $('#proximo').textContent = textoDia(proximoDia());
@@ -117,11 +123,13 @@
     $('#res-pays').textContent = plural(n, 'pay', 'pays');
     $('#res-bolsitas').textContent = plural(v.reduce((a, f) => a + P.bolsitas(f.pays), 0), 'bolsita', 'bolsitas');
     $('#res-dinero').textContent = P.dinero(v.reduce((a, f) => a + P.total(f.pays), 0));
+    const porV = nombre => v.filter(f => f.vendedor === nombre).reduce((a, f) => a + f.pays, 0);
+    $('#por-vendedor').textContent = `De Cristi: ${plural(porV('Cristi'), 'pay', 'pays')} · De Omar: ${plural(porV('Omar'), 'pay', 'pays')}`;
     $('#marcar-pedido').hidden = filtro !== 'Pendiente' || !v.length;
     $('#wa-micro').href = 'https://wa.me/?text=' + encodeURIComponent(textoMicro(t, n));
     const titulos = { Pendiente: 'Pedidos por pedir', Pedido: 'Ya pedidos a la micro empresa', Entregado: 'Entregados', todos: 'Todos los pedidos' };
     $('#lista-tit').textContent = titulos[filtro];
-    pintarLista(v);
+    pintarLista(quien === 'todos' ? v : v.filter(f => f.vendedor === quien));
   }
 
   function textoMicro(t, n) {
@@ -154,7 +162,7 @@
       return `
       <article class="pedido estado-${esc(String(f.estado).toLowerCase())}">
         <div class="pedido-cab">
-          <div><b class="p-nombre">${esc(f.nombre)}</b><span class="p-folio">${esc(f.folio)} · ${esc(fechaCorta(f.fecha))}</span></div>
+          <div><b class="p-nombre">${esc(f.nombre)}</b><span class="p-folio">${esc(f.folio)} · ${esc(fechaCorta(f.fecha))}</span><span class="p-de de-${esc(String(f.vendedor).toLowerCase())}">Cliente de ${esc(f.vendedor || 'Cristi')}</span></div>
           <span class="p-estado">${esc(f.estado)}</span>
         </div>
         <ul class="p-items">${items}</ul>
@@ -224,12 +232,12 @@
       t('Detalle por cliente', M, doc.lastAutoTable.finalY + 16, 13, 'bold', 'left', vino);
       doc.autoTable({
         startY: doc.lastAutoTable.finalY + 20, margin: { left: M, right: M, top: 18, bottom: 18 },
-        head: [['Folio', 'Cliente', ...P.SABORES.map(s => s.corto), 'Total']],
-        body: v.map(f => [txt(f.folio), txt(f.nombre), ...P.SABORES.map(s => String(+f[s.id] || '-')), String(f.pays)]),
+        head: [['Folio', 'De', 'Cliente', ...P.SABORES.map(s => s.corto), 'Total']],
+        body: v.map(f => [txt(f.folio), txt(f.vendedor), txt(f.nombre), ...P.SABORES.map(s => String(+f[s.id] || '-')), String(f.pays)]),
         theme: 'plain', rowPageBreak: 'avoid',
         styles: { font: 'Sans', fontSize: 9.5, textColor: texto, cellPadding: 2.4, lineColor: [240, 211, 219], lineWidth: { bottom: .2 } },
         headStyles: { fillColor: vino, textColor: [255, 255, 255], fontStyle: 'bold' },
-        didParseCell(d) { if (d.column.index >= 2) d.cell.styles.halign = 'center'; }
+        didParseCell(d) { if (d.column.index >= 3) d.cell.styles.halign = 'center'; }
       });
     }
     const pags = doc.getNumberOfPages();
