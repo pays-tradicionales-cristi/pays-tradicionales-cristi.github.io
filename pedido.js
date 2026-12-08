@@ -212,8 +212,7 @@
     const t = (s, x, y, size, est = 'normal', al = 'left', col = texto) => { doc.setFont('Sans', est).setFontSize(size).setTextColor(...col); doc.text(txt(s), x, y, { align: al }); };
     const tot = sumar(v), n = v.reduce((a, f) => a + f.pays, 0);
     doc.setFillColor(...vino).rect(0, 0, W, 34, 'F');
-    t('PAYS TRADICIONALES CRISTI', C, 14, 11, 'bold', 'center', [255, 230, 236]);
-    t('Pedido de pays', C, 26, 22, 'bold', 'center', [255, 255, 255]);
+    t('Pedido de pays', C, 21, 22, 'bold', 'center', [255, 255, 255]);
     t("Para Pay's «El Vergel»", C, 40, 12, 'bold', 'center', texto);
     t('Para el ' + textoDia(proximoDia()).toLowerCase(), C, 49, 15, 'bold', 'center', vino);
     t('Hecho el ' + fmt(new Date(), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }), C, 56, 9, 'normal', 'center');
@@ -244,7 +243,7 @@
     const pags = doc.getNumberOfPages();
     for (let p = 1; p <= pags; p++) {
       doc.setPage(p).setDrawColor(...vino).setLineWidth(.2).line(M, H - 12, W - M, H - 12);
-      t('Pays Tradicionales Cristi · WhatsApp 734 158 4752', M, H - 7, 8);
+      t('WhatsApp 734 158 4752', M, H - 7, 8);
       t(`Página ${p} de ${pags}`, W - M, H - 7, 8, 'normal', 'right');
     }
     const d = proximoDia();
