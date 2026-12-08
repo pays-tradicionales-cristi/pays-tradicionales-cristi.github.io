@@ -3,7 +3,7 @@
   const P = window.PAYS, $ = s => document.querySelector(s);
   const ESTADOS = ['Pendiente', 'Pedido', 'Entregado', 'Cancelado'];
   let clave = sessionStorage.getItem('panel-pays') || '';
-  let filas = [], actualizado = null, filtro = 'Pendiente', quien = 'todos';
+  let filas = [], visitas = [], compras = [], actualizado = null, filtro = 'Pendiente', quien = 'todos', periodo = 'mes', vista = 'pedidos';
 
   /* ---------- Modo prueba (sin receptor): datos de ejemplo ---------- */
   const hoy = Date.now(), h = n => new Date(hoy - n * 3600e3).toISOString();
@@ -20,7 +20,7 @@
       if (cuerpo.accion === 'eliminar') demo = demo.filter(f => f.folio !== cuerpo.folio);
       if (cuerpo.accion === 'editar') demo = demo.map(f => f.folio !== cuerpo.folio ? f : { ...f, ...cuerpo, vendedor: P.VENDEDORES[cuerpo.vendedor].nombre, entrega: cuerpo.entrega === 'recoger' ? 'Paso a recogerlos con ' + P.VENDEDORES[cuerpo.vendedor].nombre : P.ENTREGAS[cuerpo.entrega] });
       if (cuerpo.accion === 'estado') demo.forEach(f => { if (cuerpo.folios.includes(f.folio)) { f.estado = cuerpo.estado; if (cuerpo.estado === 'Pedido') f.pedidoMicro = new Date().toISOString(); } });
-      return { ok: true, prueba: true, filas: demo.map(f => ({ ...f })), actualizado: new Date().toISOString() };
+      return { ok: true, prueba: true, filas: demo.map(f => ({ ...f })), visitas: [], compras: [], actualizado: new Date().toISOString() };
     }
     const r = await fetch(P.RECEPTOR, { method: 'POST', body: JSON.stringify({ ...cuerpo, clave }) });
     const j = await r.json();
@@ -52,6 +52,7 @@
   });
 
   function abrir(j) {
+    cargarImagenes();
     recibir(j);
     $('#acceso').hidden = true;
     $('#panel').hidden = false;
@@ -60,8 +61,11 @@
   function recibir(j) {
     filas = (j.filas || []).map(f => ({ ...f, pays: (+f.queso || 0) + (+f.zarzamora || 0) + (+f.chocolate || 0) + (+f.elote || 0) }));
     filas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    visitas = j.visitas || [];
+    compras = j.compras || [];
     actualizado = j.actualizado;
     pintar();
+    if (vista === 'numeros') pintarNumeros();
   }
   function salir() {
     sessionStorage.removeItem('panel-pays'); clave = ''; filas = [];
@@ -128,19 +132,23 @@
     const porV = nombre => v.filter(f => f.vendedor === nombre).reduce((a, f) => a + f.pays, 0);
     $('#por-vendedor').textContent = `De Cristi: ${plural(porV('Cristi'), 'pay', 'pays')} · De Omar: ${plural(porV('Omar'), 'pay', 'pays')}`;
     $('#marcar-pedido').hidden = filtro !== 'Pendiente' || !v.length;
-    $('#wa-micro').href = 'https://wa.me/?text=' + encodeURIComponent(textoMicro(t, n));
+    pintarCuenta();
     const titulos = { Pendiente: 'Pedidos por pedir', Pedido: 'Ya pedidos a El Vergel', Entregado: 'Entregados', todos: 'Todos los pedidos' };
     $('#lista-tit').textContent = titulos[filtro];
     pintarLista(quien === 'todos' ? v : v.filter(f => f.vendedor === quien));
   }
 
   function textoMicro(t, n) {
+    const tv = tartasValidas(), hora = horaTxt();
     return [
       `Hola, buen día 😊 Este es el pedido de Pays Tradicionales Cristi para el ${textoDia(proximoDia()).toLowerCase()}:`,
       '',
       ...P.SABORES.filter(s => t[s.id]).map(s => `• ${s.nombre}: ${t[s.id]}`),
-      '',
       `Total: ${plural(n, 'pay', 'pays')}`,
+      ...(tv.length ? ['', ...tv.map(x => `• ${nombreTarta(x)}: ${x.cantidad}`)] : []),
+      '',
+      `Pide: ${$('#pide').value}`,
+      ...(hora ? [`Paso por ellos a las ${hora}`] : []),
       '¡Gracias!'
     ].join('\n');
   }
@@ -148,6 +156,66 @@
   const telBonito = t => String(t).replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const entregaTxt = f => (P.ENTREGAS[f.entrega] || f.entrega) + (f.detalle ? ': ' + f.detalle : '');
+
+  /* ---------- Pedido a El Vergel: quién pide, a qué hora pasa y tartas ---------- */
+  const NUM_PIDE = { 'Omar Carmona': '734 129 6565', Cristi: '734 158 4752' };
+  const guardarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let tartas = [];
+  try {
+    tartas = JSON.parse(localStorage.getItem('tartas') || '[]');
+    const pi = localStorage.getItem('pide'); if (pi && NUM_PIDE[pi]) $('#pide').value = pi;
+    const ho = localStorage.getItem('hora'); if (ho) $('#hora').value = ho;
+  } catch (e) { tartas = []; }
+  $('#pide').addEventListener('change', () => { guardarLocal('pide', $('#pide').value); pintarCuenta(); });
+  $('#hora').addEventListener('change', () => { guardarLocal('hora', $('#hora').value); pintarCuenta(); });
+  function horaTxt() {
+    const [h, m] = String($('#hora').value || '').split(':').map(Number);
+    if (isNaN(h) || isNaN(m)) return '';
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+  }
+  const tartasValidas = () => tartas.filter(x => +x.cantidad > 0).map(x => ({ sabor: String(x.sabor || '').trim(), cantidad: +x.cantidad, costo: +x.costo || 0 }));
+  const nombreTarta = x => (x.cantidad === 1 ? 'Tarta' : 'Tartas') + (x.sabor ? ' de ' + x.sabor : '');
+  const guardarTartas = () => guardarLocal('tartas', JSON.stringify(tartas));
+  function pintarTartas() {
+    $('#tartas').innerHTML = tartas.map((x, i) => `
+      <div class="tarta" data-i="${i}">
+        <label><span>Sabor</span><input data-k="sabor" value="${esc(x.sabor)}" placeholder="piña" maxlength="40"></label>
+        <label><span>Cuántas</span><input data-k="cantidad" type="number" inputmode="numeric" min="0" max="500" value="${esc(x.cantidad)}"></label>
+        <label><span>Costo c/u</span><input data-k="costo" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(x.costo)}" placeholder="$"></label>
+        <button type="button" class="quitar" aria-label="Quitar estas tartas">✕</button>
+      </div>`).join('');
+  }
+  $('#mas-tarta').addEventListener('click', () => {
+    tartas.push({ sabor: tartas.length ? '' : 'piña', cantidad: 1, costo: '' });
+    guardarTartas(); pintarTartas(); pintarCuenta();
+    const ult = $('#tartas .tarta:last-child input'); if (ult) ult.focus();
+  });
+  $('#tartas').addEventListener('input', e => {
+    const fila = e.target.closest('.tarta');
+    if (!fila || !e.target.dataset.k) return;
+    tartas[+fila.dataset.i][e.target.dataset.k] = e.target.value;
+    guardarTartas(); pintarCuenta();
+  });
+  $('#tartas').addEventListener('click', e => {
+    const b = e.target.closest('.quitar');
+    if (!b) return;
+    tartas.splice(+b.closest('.tarta').dataset.i, 1);
+    guardarTartas(); pintarTartas(); pintarCuenta();
+  });
+  function cuenta(n) {
+    const tv = tartasValidas(), costoPays = n * P.COSTO_PAY;
+    const costoTartas = tv.reduce((a, x) => a + x.cantidad * x.costo, 0);
+    return { tv, costoPays, costoTartas, total: costoPays + costoTartas };
+  }
+  function pintarCuenta() {
+    const v = visibles(), n = v.reduce((a, f) => a + f.pays, 0), c = cuenta(n), partes = [];
+    if (n) partes.push(`${plural(n, 'pay', 'pays')} × ${P.dinero(P.COSTO_PAY)} = ${P.dinero(c.costoPays)}`);
+    c.tv.forEach(x => partes.push(`${x.cantidad} ${nombreTarta(x).toLowerCase()}` + (x.costo ? ` × ${P.dinero(x.costo)} = ${P.dinero(x.cantidad * x.costo)}` : '')));
+    $('#cuenta').innerHTML = partes.length ? `<span>Cuenta para El Vergel</span>${partes.map(x => `<i>${esc(x)}</i>`).join('')}<b>Total ${P.dinero(c.total)}</b>` : '';
+    $('#cuenta').hidden = !partes.length;
+    $('#wa-micro').href = 'https://wa.me/?text=' + encodeURIComponent(textoMicro(sumar(v), n));
+  }
+  pintarTartas();
 
   function pintarLista(v) {
     const cont = $('#lista');
@@ -181,10 +249,10 @@
     }).join('');
   }
 
-  async function cambiarEstado(folios, estado, msg) {
+  async function cambiarEstado(folios, estado, msg, compra) {
     $('#estado').textContent = 'Guardando…';
-    try { recibir(await llamar({ accion: 'estado', folios, estado })); $('#estado').textContent = msg; }
-    catch (err) { if (err.message === 'clave') return salir(); $('#estado').textContent = 'No se pudo guardar. Revisa tu internet e inténtalo de nuevo.'; }
+    try { recibir(await llamar({ accion: 'estado', folios, estado, compra })); $('#estado').textContent = msg; return true; }
+    catch (err) { if (err.message === 'clave') { salir(); return false; } $('#estado').textContent = 'No se pudo guardar. Revisa tu internet e inténtalo de nuevo.'; return false; }
   }
   $('#lista').addEventListener('click', e => {
     const a = e.target.closest('button[data-accion]');
@@ -209,11 +277,18 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     b.disabled = true;
     cambiarEstado([b.dataset.folio], estado, `Pedido ${b.dataset.folio}: ${estado.toLowerCase()}.`);
   });
-  $('#marcar-pedido').addEventListener('click', () => {
+  $('#marcar-pedido').addEventListener('click', async () => {
     const v = visibles();
     if (!v.length) return;
-    if (!confirm(`¿Marcar ${plural(v.length, 'pedido', 'pedidos')} como ya pedidos a El Vergel?`)) return;
-    cambiarEstado(v.map(f => f.folio), 'Pedido', 'Listo: quedaron en «Ya pedidos».');
+    const tv = tartasValidas(), extra = tv.length ? ` y ${tv.reduce((a, x) => a + x.cantidad, 0)} de tartas` : '';
+    if (!confirm(`¿Marcar ${plural(v.length, 'pedido', 'pedidos')}${extra} como ya pedidos a El Vergel?`)) return;
+    const compra = {
+      paraDia: textoDia(proximoDia()), pide: $('#pide').value, hora: horaTxt(), cant: sumar(v),
+      costoPay: P.COSTO_PAY, tartas: tv
+    };
+    if (await cambiarEstado(v.map(f => f.folio), 'Pedido', 'Listo: quedaron en «Ya pedidos».', compra)) {
+      tartas = []; guardarTartas(); pintarTartas(); pintarCuenta();
+    }
   });
 
   /* ---------- Editar un pedido ---------- */
@@ -289,23 +364,61 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     const vino = [163, 18, 63], texto = [74, 35, 48], rosa = [253, 230, 236];
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 16, C = W / 2;
     const t = (s, x, y, size, est = 'normal', al = 'left', col = texto) => { doc.setFont('Sans', est).setFontSize(size).setTextColor(...col); doc.text(txt(s), x, y, { align: al }); };
-    const tot = sumar(v), n = v.reduce((a, f) => a + f.pays, 0);
+    const tot = sumar(v), n = v.reduce((a, f) => a + f.pays, 0), c = cuenta(n), pide = $('#pide').value, hora = horaTxt();
+    const ancho = W - 2 * (M + 14), X = M + 14;
     doc.setFillColor(...vino).rect(0, 0, W, 34, 'F');
     t('Pedido de pays', C, 21, 22, 'bold', 'center', [255, 255, 255]);
     t("Para Pay's «El Vergel»", C, 40, 12, 'bold', 'center', texto);
     t('Para el ' + textoDia(proximoDia()).toLowerCase(), C, 49, 15, 'bold', 'center', vino);
     t('Hecho el ' + fmt(new Date(), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }), C, 56, 9, 'normal', 'center');
-    doc.autoTable({
-      startY: 64, margin: { left: M + 20, right: M + 20 },
-      head: [['Sabor', 'Cantidad']],
-      body: P.SABORES.map(s => [txt(s.nombre), String(tot[s.id])]),
-      foot: [['TOTAL', String(n)]],
-      theme: 'plain',
-      styles: { font: 'Sans', fontSize: 16, textColor: texto, cellPadding: 5, lineColor: [240, 211, 219], lineWidth: { bottom: .3 } },
-      headStyles: { fillColor: vino, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 12 },
-      footStyles: { fillColor: rosa, textColor: vino, fontStyle: 'bold', fontSize: 18 },
-      columnStyles: { 1: { halign: 'center', fontStyle: 'bold', cellWidth: 45 } },
+    // Quién pide y a qué hora pasa
+    doc.setFillColor(...rosa).roundedRect(X, 61, ancho, 19, 4, 4, 'F');
+    const mitad = X + ancho / 2;
+    doc.setDrawColor(240, 190, 205).setLineWidth(.3).line(mitad, 64, mitad, 77);
+    t('PIDE', X + ancho / 4, 67, 8, 'bold', 'center', vino);
+    t(pide, X + ancho / 4, 75, 13, 'bold', 'center');
+    t('PASA POR ELLOS A LAS', mitad + ancho / 4, 67, 8, 'bold', 'center', vino);
+    t(hora || '—', mitad + ancho / 4, 75, 13, 'bold', 'center');
+    const tabla = (op) => doc.autoTable({
+      margin: { left: X, right: X, top: 18, bottom: 20 }, theme: 'plain', rowPageBreak: 'avoid',
+      styles: { font: 'Sans', fontSize: 14, textColor: texto, cellPadding: 4, lineColor: [240, 211, 219], lineWidth: { bottom: .3 }, valign: 'middle' },
+      headStyles: { fillColor: vino, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 11 },
+      footStyles: { fillColor: rosa, textColor: vino, fontStyle: 'bold', fontSize: 16 },
+      ...op
+    });
+    tabla({
+      startY: 87,
+      head: [['', 'Pays', 'Cantidad']],
+      body: P.SABORES.map(s => ['', txt(s.nombre), String(tot[s.id])]),
+      foot: [['', 'Total de pays', String(n)]],
+      columnStyles: { 0: { cellWidth: 18 }, 2: { halign: 'center', fontStyle: 'bold', cellWidth: 38 } },
+      bodyStyles: { minCellHeight: 14 },
+      didParseCell(d) { if (d.column.index === 2) d.cell.styles.halign = 'center'; },
+      didDrawCell(d) {
+        const im = d.section === 'body' && d.column.index === 0 && imgs[P.SABORES[d.row.index].id];
+        if (!im) return;
+        const h = d.cell.height - 3, w = Math.min(d.cell.width - 3, h * im.r), hh = w / im.r;
+        doc.addImage(im.url, 'PNG', d.cell.x + (d.cell.width - w) / 2, d.cell.y + (d.cell.height - hh) / 2, w, hh);
+      }
+    });
+    if (c.tv.length) tabla({
+      startY: doc.lastAutoTable.finalY + 7,
+      head: [['Tartas', 'Cantidad']],
+      body: c.tv.map(x => [txt(nombreTarta(x)), String(x.cantidad)]),
+      columnStyles: { 1: { halign: 'center', fontStyle: 'bold', cellWidth: 38 } },
       didParseCell(d) { if (d.column.index === 1) d.cell.styles.halign = 'center'; }
+    });
+    tabla({
+      startY: doc.lastAutoTable.finalY + 7,
+      head: [['Cuenta', '']],
+      body: [
+        ...(n ? [[`${plural(n, 'pay', 'pays')} × ${P.dinero(P.COSTO_PAY)}`, P.dinero(c.costoPays)]] : []),
+        ...c.tv.map(x => [txt(`${x.cantidad} ${nombreTarta(x).toLowerCase()}`) + (x.costo ? ` × ${P.dinero(x.costo)}` : ''), x.costo ? P.dinero(x.cantidad * x.costo) : 'Por definir'])
+      ],
+      foot: [['Total a pagar', P.dinero(c.total)]],
+      styles: { font: 'Sans', fontSize: 12, textColor: texto, cellPadding: 3.2, lineColor: [240, 211, 219], lineWidth: { bottom: .3 } },
+      columnStyles: { 1: { halign: 'right', cellWidth: 45 } },
+      didParseCell(d) { if (d.column.index === 1) d.cell.styles.halign = 'right'; }
     });
     if ($('#pdf-detalle').checked) {
       t('Detalle por cliente', M, doc.lastAutoTable.finalY + 16, 13, 'bold', 'left', vino);
@@ -319,10 +432,17 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
         didParseCell(d) { if (d.column.index >= 3) d.cell.styles.halign = 'center'; }
       });
     }
+    // Cierre: ¡gracias! con los cuatro sabores
+    let y = doc.lastAutoTable.finalY + 12;
+    if (y > H - 48) { doc.addPage(); y = 30; }
+    t('¡Muchas gracias!', C, y + 4, 15, 'bold', 'center', vino);
+    const lista = P.SABORES.map(s => imgs[s.id]).filter(Boolean), alto = 13;
+    let xi = C - lista.reduce((a, im) => a + alto * im.r + 4, -4) / 2;
+    lista.forEach(im => { doc.addImage(im.url, 'PNG', xi, y + 9, alto * im.r, alto); xi += alto * im.r + 4; });
     const pags = doc.getNumberOfPages();
     for (let p = 1; p <= pags; p++) {
       doc.setPage(p).setDrawColor(...vino).setLineWidth(.2).line(M, H - 12, W - M, H - 12);
-      t('WhatsApp 734 158 4752', M, H - 7, 8);
+      t(`${pide} · WhatsApp ${NUM_PIDE[pide] || ''}`, M, H - 7, 8);
       t(`Página ${p} de ${pags}`, W - M, H - 7, 8, 'normal', 'right');
     }
     const d = proximoDia();
@@ -332,6 +452,159 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     $('#estado').textContent = 'PDF descargado: ' + nombre;
   });
+
+  /* ---------- Fotos de los sabores para el PDF ---------- */
+  const imgs = {};
+  function cargarImagenes() {
+    P.SABORES.forEach(s => {
+      if (imgs[s.id]) return;
+      const im = new Image();
+      im.onload = () => {
+        const cv = document.createElement('canvas');
+        cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+        cv.getContext('2d').drawImage(im, 0, 0);
+        try { imgs[s.id] = { url: cv.toDataURL('image/png'), r: im.naturalWidth / im.naturalHeight }; } catch (e) {}
+      };
+      im.src = s.img;
+    });
+  }
+
+  /* ---------- Pedidos / Ganancias ---------- */
+  document.querySelectorAll('.vistas button').forEach(b => b.addEventListener('click', () => {
+    vista = b.dataset.v;
+    document.querySelectorAll('.vistas button').forEach(x => x.setAttribute('aria-selected', x === b));
+    $('#vista-pedidos').hidden = vista !== 'pedidos';
+    $('#vista-numeros').hidden = vista !== 'numeros';
+    if (vista === 'numeros') pintarNumeros();
+    window.scrollTo({ top: 0 });
+  }));
+  document.querySelectorAll('.periodo button').forEach(b => b.addEventListener('click', () => {
+    periodo = b.dataset.p;
+    document.querySelectorAll('.periodo button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    pintarNumeros();
+  }));
+
+  /* ---------- Ganancias y estadísticas ---------- */
+  const DIAS_SEM = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+  function claves(fecha) {
+    const d = new Date(fecha);
+    if (isNaN(d)) return null;
+    const o = {};
+    new Intl.DateTimeFormat('en-CA', { timeZone: P.ZONA, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
+      .formatToParts(d).forEach(x => { o[x.type] = x.value; });
+    const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(o.weekday);
+    const lunes = new Date(Date.UTC(+o.year, +o.month - 1, +o.day - wd));
+    return { dia: `${o.year}-${o.month}-${o.day}`, semana: lunes.toISOString().slice(0, 10), mes: `${o.year}-${o.month}`, wd };
+  }
+  const costoDe = f => f.pays * P.COSTO_PAY;
+  function resumen(v) {
+    const ventas = v.reduce((a, f) => a + P.total(f.pays), 0), costo = v.reduce((a, f) => a + costoDe(f), 0);
+    return { pedidos: v.length, pays: v.reduce((a, f) => a + f.pays, 0), ventas, costo, ganancia: ventas - costo };
+  }
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const diaCorto = k => { const [y, m, d] = k.split('-').map(Number); return new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d))).replace('.', ''); };
+  const mesLargo = k => { const [y, m] = k.split('-').map(Number); const t = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, 15))); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const ind = (valor, etiqueta) => `<div class="ind"><b>${valor}</b><span>${etiqueta}</span></div>`;
+
+  function pintarNumeros() {
+    $('#costo-pay').textContent = P.COSTO_PAY;
+    const hoy = claves(new Date());
+    const validos = filas.filter(f => f.estado !== 'Cancelado').map(f => ({ ...f, k: claves(f.fecha) })).filter(f => f.k);
+    const deSemana = validos.filter(f => f.k.semana === hoy.semana), deMes = validos.filter(f => f.k.mes === hoy.mes);
+
+    // Tarjetas: semana, mes y desde el inicio
+    $('#tiles').innerHTML = [['Esta semana', deSemana], ['Este mes', deMes], ['Desde el inicio', validos]].map(([tit, v]) => {
+      const r = resumen(v);
+      return `<div class="tile"><span class="tile-tit">${tit}</span><b>${P.dinero(r.ganancia)}</b><span class="tile-sub">de ganancia</span>
+        <p>Ventas ${P.dinero(r.ventas)} · Costo ${P.dinero(r.costo)}<br>${plural(r.pays, 'pay', 'pays')} · ${plural(r.pedidos, 'pedido', 'pedidos')}</p></div>`;
+    }).join('');
+
+    // Ganancia por semana: últimas 8
+    const lunesHoy = new Date(hoy.semana + 'T00:00:00Z');
+    const semanas = Array.from({ length: 8 }, (_, i) => new Date(lunesHoy.getTime() - (7 - i) * 7 * 864e5).toISOString().slice(0, 10))
+      .map(k => ({ k, r: resumen(validos.filter(f => f.k.semana === k)) }));
+    const maxS = Math.max(1, ...semanas.map(x => x.r.ganancia));
+    $('#semanas').innerHTML = semanas.map((x, i) => `
+      <div class="col${i === 7 ? ' actual' : ''}" tabindex="0" title="Semana del ${diaCorto(x.k)}: ${P.dinero(x.r.ganancia)} de ganancia, ${plural(x.r.pays, 'pay', 'pays')}, ventas ${P.dinero(x.r.ventas)}">
+        <span class="v">${x.r.ganancia ? P.dinero(x.r.ganancia) : ''}</span>
+        <div class="b" style="height:${x.r.ganancia ? Math.max(3, x.r.ganancia / maxS * 100) : 0}%"></div>
+        <span class="e">${i === 7 ? 'Esta' : diaCorto(x.k)}</span>
+      </div>`).join('');
+
+    // Mes por mes
+    const meses = [...new Set(validos.map(f => f.k.mes))].sort().reverse();
+    $('#meses').innerHTML = `<thead><tr><th>Mes</th><th>Pedidos</th><th>Pays</th><th>Ventas</th><th>Costo</th><th>Ganancia</th></tr></thead><tbody>` +
+      (meses.length ? meses.map(m => { const r = resumen(validos.filter(f => f.k.mes === m)); return `<tr><td>${mesLargo(m)}</td><td>${r.pedidos}</td><td>${r.pays}</td><td>${P.dinero(r.ventas)}</td><td>${P.dinero(r.costo)}</td><td><b>${P.dinero(r.ganancia)}</b></td></tr>`; }).join('')
+        : '<tr><td colspan="6">Todavía no hay ventas.</td></tr>') + '</tbody>';
+
+    // Lo que sigue, según el periodo elegido
+    const v = periodo === 'semana' ? deSemana : periodo === 'mes' ? deMes : validos, r = resumen(v);
+    const tot = sumar(v), orden = [...P.SABORES].sort((a, b) => tot[b.id] - tot[a.id]), maxR = Math.max(1, ...orden.map(s => tot[s.id]));
+    $('#ranking').innerHTML = r.pays ? orden.map((s, i) => `
+      <div class="rk" title="${esc(s.nombre)}: ${tot[s.id]} de ${r.pays} pays">
+        <img src="${s.img}" alt="" width="46" height="38">
+        <div class="rk-cuerpo"><span class="rk-nom">${i === 0 && tot[s.id] ? '👑 ' : ''}${esc(s.nombre)}</span>
+          <div class="rk-pista"><div class="rk-barra" style="width:${tot[s.id] / maxR * 100}%"></div></div></div>
+        <span class="rk-num"><b>${tot[s.id]}</b> ${pct(tot[s.id], r.pays)}</span>
+      </div>`).join('') : '<p class="vacio">No hay ventas en este periodo.</p>';
+
+    $('#vendedores').innerHTML = ['Cristi', 'Omar'].map(nom => {
+      const x = resumen(v.filter(f => f.vendedor === nom));
+      return `<div class="vend vend-${nom.toLowerCase()}"><span class="tile-tit">Clientes de ${nom}</span><b>${P.dinero(x.ganancia)}</b><span class="tile-sub">de ganancia</span>
+        <p>${plural(x.pedidos, 'pedido', 'pedidos')} · ${plural(x.pays, 'pay', 'pays')}<br>Ventas ${P.dinero(x.ventas)} · ${pct(x.pays, r.pays)} de los pays</p></div>`;
+    }).join('');
+
+    const idCliente = f => /^\d{10}$/.test(f.telefono) ? f.telefono : String(f.nombre).trim().toLowerCase();
+    const clientes = {};
+    v.forEach(f => { const c = clientes[idCliente(f)] ||= { nombre: f.nombre, pedidos: 0, pays: 0, ventas: 0 }; c.pedidos++; c.pays += f.pays; c.ventas += P.total(f.pays); });
+    const lista = Object.values(clientes), repiten = lista.filter(c => c.pedidos > 1).length;
+    const porDia = Array(7).fill(0); v.forEach(f => { porDia[f.k.wd] += f.pays; });
+    const mejorDia = porDia.some(Boolean) ? DIAS_SEM[porDia.indexOf(Math.max(...porDia))] : '—';
+    const transf = v.filter(f => f.pago === 'transferencia').length, domi = v.filter(f => String(f.entrega).startsWith('Me los traes')).length;
+    const enPeriodo = f => { const k = claves(f.fecha); return k && (periodo === 'todo' || (periodo === 'mes' ? k.mes === hoy.mes : k.semana === hoy.semana)); };
+    const cancelados = filas.filter(f => f.estado === 'Cancelado' && enPeriodo(f)).length;
+    const porEntregar = v.filter(f => f.estado !== 'Entregado');
+    $('#indicadores').innerHTML = [
+      ind(r.pedidos ? P.dinero(Math.round(r.ventas / r.pedidos)) : '—', 'Ticket promedio (lo que gasta cada cliente)'),
+      ind(r.pedidos ? P.dinero(Math.round(r.ganancia / r.pedidos)) : '—', 'Ganancia promedio por pedido'),
+      ind(r.pedidos ? (r.pays / r.pedidos).toFixed(1) : '—', 'Pays por pedido'),
+      ind(r.pays ? P.dinero(+(r.ganancia / r.pays).toFixed(2)) : '—', 'Ganancia por pay'),
+      ind(lista.length, 'Clientes distintos'),
+      ind(`${repiten} <small>(${pct(repiten, lista.length)})</small>`, 'Clientes que repitieron'),
+      ind(mejorDia, 'Día que más pays se piden'),
+      ind(r.pedidos ? `${pct(transf, r.pedidos)} / ${pct(r.pedidos - transf, r.pedidos)}` : '—', 'Transferencia / efectivo'),
+      ind(pct(domi, r.pedidos), 'Pedidos a domicilio'),
+      ind(`${porEntregar.length} <small>${P.dinero(resumen(porEntregar).ventas)}</small>`, 'Por entregar (y cobrar)'),
+      ind(cancelados, 'Pedidos cancelados')
+    ].join('');
+
+    const top = lista.sort((a, b) => b.pays - a.pays || b.ventas - a.ventas).slice(0, 5);
+    $('#clientes').innerHTML = top.length ? top.map(c => `<li><span>${esc(c.nombre)}</span><span>${plural(c.pedidos, 'pedido', 'pedidos')} · ${plural(c.pays, 'pay', 'pays')} · <b>${P.dinero(c.ventas)}</b></span></li>`).join('') : '<li class="vacio">Todavía no hay clientes en este periodo.</li>';
+
+    // Visitas
+    const vk = visitas.map(x => ({ ...x, k: claves(x.dia + 'T12:00:00') })).filter(x => x.k);
+    const sv = arr => arr.reduce((a, x) => ({ visitas: a.visitas + x.visitas, personas: a.personas + x.visitantes }), { visitas: 0, personas: 0 });
+    const vHoy = sv(vk.filter(x => x.k.dia === hoy.dia)), vSem = sv(vk.filter(x => x.k.semana === hoy.semana)), vMes = sv(vk.filter(x => x.k.mes === hoy.mes)), vTot = sv(vk);
+    const conv = vMes.personas ? pct(deMes.length, vMes.personas) : '—';
+    $('#visitas').innerHTML = [
+      ind(vHoy.visitas, `Hoy · ${plural(vHoy.personas, 'persona', 'personas')}`),
+      ind(vSem.visitas, `Esta semana · ${plural(vSem.personas, 'persona', 'personas')}`),
+      ind(vMes.visitas, `Este mes · ${plural(vMes.personas, 'persona', 'personas')}`),
+      ind(vTot.visitas, `Desde que se cuentan${vk.length ? ' (' + diaCorto(vk[0].dia) + ')' : ''}`),
+      ind(conv, 'De cada 100 personas que entran este mes, cuántas piden')
+    ].join('');
+
+    // Compras a El Vergel
+    const ck = compras.map(x => ({ ...x, k: claves(x.fecha) })).filter(x => x.k);
+    const cMes = ck.filter(x => x.k.mes === hoy.mes), suma = (arr, k) => arr.reduce((a, x) => a + x[k], 0);
+    $('#compras').innerHTML = `<div class="indicadores">
+        ${ind(P.dinero(suma(cMes, 'total')), `Gastado este mes · ${plural(cMes.length, 'pedido', 'pedidos')}`)}
+        ${ind(suma(cMes, 'pays'), 'Pays comprados este mes')}
+        ${ind(suma(cMes, 'cantTartas'), `Tartas este mes · ${P.dinero(suma(cMes, 'costoTartas'))}`)}
+        ${ind(P.dinero(suma(ck, 'total')), 'Gastado desde el inicio')}
+      </div>` + (ck.length ? `<ul class="compras">${ck.slice(-5).reverse().map(x => `<li><span>${esc(fechaCorta(x.fecha))} · ${esc(x.pide)}${x.hora ? ' · ' + esc(x.hora) : ''}</span><span>${plural(x.pays, 'pay', 'pays')}${x.cantTartas ? ' · ' + esc(x.tartas) : ''} · <b>${P.dinero(x.total)}</b></span></li>`).join('')}</ul>`
+        : '<p class="ayuda">Se registran solas cuando tocas «Ya le hice este pedido a El Vergel».</p>');
+  }
 
   /* ---------- Entrada automática si ya había clave en esta pestaña ---------- */
   if (clave) {

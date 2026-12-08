@@ -12,7 +12,8 @@ window.PAYS = {
   PRECIO_UNO: 23,
   PRECIO_DOS: 45,
   POR_BOLSITA: 4,
-  /* Quién compartió el enlace: haz-pedido.html (Cristi) o haz-pedido.html?de=omar (Omar) */
+  COSTO_PAY: 14, // lo que nos cuesta cada pay con Pay's «El Vergel» (mayoreo)
+  /* Con quién hace el pedido el cliente (lo elige en el formulario) */
   VENDEDORES: {
     cristi: { nombre: 'Cristi', numero: '527341584752', texto: '734 158 4752' },
     omar: { nombre: 'Omar', numero: '527341296565', texto: '734 129 6565' }

@@ -236,4 +236,11 @@
   });
 
   actualizar();
+
+  /* Contador de visitas: una visita por carga; «visitante» = primera vez en el día desde este celular */
+  if (P.RECEPTOR && !/[?&]nocontar/.test(location.search)) {
+    let nuevo = 1;
+    try { const hoy = new Date().toDateString(); nuevo = localStorage.getItem('pays-visita') === hoy ? 0 : 1; localStorage.setItem('pays-visita', hoy); } catch (e) {}
+    fetch(P.RECEPTOR, { method: 'POST', body: JSON.stringify({ accion: 'visita', nuevo }), keepalive: true }).catch(() => {});
+  }
 })();

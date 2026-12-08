@@ -94,3 +94,82 @@
 .ed-sabor b { min-width: 28px; text-align: center; font-size: 1.15rem; }
 .ed-total { text-align: center; font-weight: 800; color: var(--vino); margin: 10px 0 0; }
 .editar .boton { margin-top: 14px; }
+
+/* ---------- El Vergel: quién pide, hora, tartas y cuenta ---------- */
+.vergel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.campo-mini span, .tarta span { display: block; font-size: .8rem; font-weight: 800; color: var(--suave); margin-bottom: 4px; }
+.campo-mini select, .campo-mini input { width: 100%; font: 700 1rem 'Nunito', sans-serif; color: var(--texto); padding: 10px 12px; border-radius: 12px; border: 2px solid #f0d3db; background: #fff; }
+.tartas-caja { margin-top: 12px; padding: 10px 12px 12px; border-radius: 16px; background: var(--crema); border: 2px dashed var(--rosa); }
+.tartas-tit { margin: 0 0 6px; font-weight: 800; }
+.tartas-tit small { font-weight: 600; color: var(--suave); }
+.tartas { display: grid; gap: 8px; margin-bottom: 8px; }
+.tarta { display: grid; grid-template-columns: 1.4fr .8fr 1fr auto; gap: 8px; align-items: end; }
+.tarta input { padding: 9px 10px; font-size: 1rem; border-radius: 12px; }
+.tarta .quitar { width: 40px; height: 42px; border-radius: 12px; border: 2px solid #f3b6c3; background: #fff; color: #b3001f; font-weight: 800; cursor: pointer; }
+.cuenta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: #fff; border: 2px solid var(--rosa); font-size: .9rem; }
+.cuenta span { width: 100%; font-size: .78rem; font-weight: 800; color: var(--suave); text-transform: uppercase; letter-spacing: .4px; }
+.cuenta i { font-style: normal; font-weight: 700; }
+.cuenta b { margin-left: auto; font: 700 1.15rem 'Fredoka', sans-serif; color: var(--vino); }
+
+/* ---------- Pedidos / Ganancias ---------- */
+.vistas { display: flex; gap: 8px; max-width: 760px; margin: 12px auto 0; padding: 0 14px; }
+.vistas button { flex: 1; border: 0; cursor: pointer; padding: 12px; border-radius: 16px; font: 700 1rem 'Fredoka', sans-serif; background: #fff; color: var(--vino); box-shadow: var(--sombra); }
+.vistas button[aria-selected="true"] { background: var(--vino); color: #fff; }
+.periodo { display: flex; gap: 6px; flex-wrap: wrap; }
+.periodo button { border: 2px solid var(--rosa); background: #fff; color: var(--vino); border-radius: 999px; padding: 6px 12px; font: 700 .85rem 'Nunito', sans-serif; cursor: pointer; }
+.periodo button[aria-pressed="true"] { background: var(--vino); border-color: var(--vino); color: #fff; }
+.nota-calc { font-size: .85rem; color: var(--suave); text-align: center; margin: 4px 0 10px; }
+.tiles, .vendedores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.vendedores { grid-template-columns: 1fr 1fr; }
+.tile, .vend { background: #fff; border-radius: 18px; padding: 12px 14px; box-shadow: var(--sombra); display: flex; flex-direction: column; }
+.vend { box-shadow: none; background: var(--rosa-claro); }
+.vend-omar { background: #e3eefc; }
+.tile-tit { font-size: .78rem; font-weight: 800; color: var(--suave); text-transform: uppercase; letter-spacing: .4px; }
+.tile b, .vend b { font: 700 1.7rem/1.15 'Fredoka', sans-serif; color: var(--vino); margin-top: 2px; }
+.vend-omar b { color: #2457a6; }
+.tile-sub { font-size: .8rem; font-weight: 700; color: var(--suave); }
+.tile p, .vend p { margin: 8px 0 0; font-size: .82rem; line-height: 1.4; color: var(--texto); }
+.numeros .tarjeta h2 { margin-bottom: 2px; }
+.tit-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.sub { color: var(--vino); font-size: 1.05rem; margin: 18px 0 8px; }
+/* Barras por semana: un solo color, base común, punta redondeada */
+.barras { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; height: 190px; align-items: end; margin-top: 12px; border-bottom: 1px solid #ead2d9; }
+.barras .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; outline: none; position: relative; }
+.barras .b { width: 62%; max-width: 38px; background: var(--rosa); border-radius: 4px 4px 0 0; transition: background .15s; }
+.barras .col.actual .b, .barras .col:hover .b, .barras .col:focus-visible .b { background: var(--vino); }
+.barras .v { font-size: .68rem; font-weight: 800; color: var(--texto); margin-bottom: 3px; white-space: nowrap; }
+.barras .e { position: absolute; bottom: -20px; font-size: .7rem; font-weight: 700; color: var(--suave); white-space: nowrap; }
+.barras + * { margin-top: 26px; }
+.numeros .tarjeta:has(.barras) { padding-bottom: 32px; }
+.tabla-caja { overflow-x: auto; margin-top: 8px; }
+.tabla { width: 100%; border-collapse: collapse; font-size: .88rem; white-space: nowrap; }
+.tabla th { text-align: right; font-size: .75rem; color: var(--suave); padding: 6px 8px; border-bottom: 2px solid var(--rosa); }
+.tabla td { text-align: right; padding: 8px; border-bottom: 1px solid #f3dfe5; font-variant-numeric: tabular-nums; }
+.tabla th:first-child, .tabla td:first-child { text-align: left; }
+.tabla b { color: var(--vino); }
+.ranking { display: grid; gap: 8px; }
+.rk { display: flex; align-items: center; gap: 10px; }
+.rk img { width: 46px; flex: none; }
+.rk-cuerpo { flex: 1; min-width: 0; }
+.rk-nom { font-weight: 800; font-size: .92rem; }
+.rk-pista { height: 12px; background: #f8e9ee; border-radius: 4px; margin-top: 3px; }
+.rk-barra { height: 100%; background: var(--vino); border-radius: 4px; min-width: 2px; }
+.rk-num { flex: none; text-align: right; font-size: .82rem; font-weight: 700; color: var(--suave); min-width: 64px; }
+.rk-num b { font: 700 1.25rem 'Fredoka', sans-serif; color: var(--texto); }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.ind { background: var(--crema); border-radius: 14px; padding: 10px 12px; }
+.ind b { display: block; font: 700 1.3rem/1.2 'Fredoka', sans-serif; color: var(--vino); text-transform: capitalize; }
+.ind b small { font: 700 .78rem 'Nunito', sans-serif; color: var(--suave); text-transform: none; }
+.ind span { font-size: .78rem; font-weight: 700; color: var(--suave); line-height: 1.3; display: block; }
+.clientes, .compras { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: c; }
+.clientes li, .compras li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; background: var(--crema); border-radius: 12px; font-size: .88rem; }
+.clientes li span:first-child { font-weight: 800; }
+.clientes li:not(.vacio) span:first-child::before { counter-increment: c; content: counter(c) '. '; color: var(--vino); }
+.clientes b, .compras b { color: var(--vino); }
+.compras { margin-top: 12px; }
+@media (max-width: 560px) {
+  .tiles { grid-template-columns: 1fr; }
+  .tile b { font-size: 1.5rem; }
+  .vendedores { grid-template-columns: 1fr; }
+  .tarta { grid-template-columns: 1fr 1fr 1fr auto; }
+}

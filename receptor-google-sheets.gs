@@ -2,7 +2,9 @@
  * Receptor de pedidos · Pays Tradicionales Cristi
  * Proyecto de Apps Script que escribe en la hoja indicada en ID_LIBRO.
  * - haz-pedido.html: guarda cada pedido en la pestaña "Pedidos" y devuelve su folio.
- * - pedido.html: con la clave correcta devuelve la lista, cambia el estado, edita y elimina pedidos.
+ * - haz-pedido.html también cuenta las visitas (pestaña "Visitas").
+ * - pedido.html: con la clave correcta devuelve la lista, cambia el estado, edita y elimina pedidos,
+ *   y guarda cada pedido hecho a Pay's «El Vergel» (pestaña "Compras").
  * La clave real solo vive en el proyecto de Google, nunca en este repositorio.
  */
 const ID_LIBRO = '1K5Zu26aTrCq04LJGrkoI9FfYNuNMYJD9pOyn2ZP08aQ'; // hoja «Pedidos Pays Cristi»
@@ -17,11 +19,16 @@ const PAGOS = { transferencia: 'Transferencia', efectivo: 'Efectivo' };
 const PAGOS_INV = invertir(PAGOS);
 const ESTADOS = ['Pendiente', 'Pedido', 'Entregado', 'Cancelado'];
 const COL = { estado: 17, micro: 18 };
+const ZONA = 'America/Mexico_City';
+const ENC_VISITAS = ['Día', 'Visitas', 'Visitantes'];
+const ENC_COMPRAS = ['Fecha', 'Para el día', 'Pide', 'Pasa a las', 'Queso', 'Zarzamora', 'Chocolate', 'Elote',
+  'Total pays', 'Costo pays', 'Tartas', 'Cant. tartas', 'Costo tartas', 'Total a pagar', 'Folios'];
 
 function doPost(e) {
   let d;
   try { d = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
   catch (x) { return responder({ ok: false, error: 'datos' }); }
+  if (d.accion === 'visita') return visita(d);
   if (['lista', 'estado', 'editar', 'eliminar'].indexOf(d.accion) >= 0) {
     if (typeof d.clave !== 'string' || d.clave !== CLAVE_PANEL || CLAVE_PANEL === 'PON_AQUI_LA_CLAVE') {
       Utilities.sleep(1500); // frena a quien intente adivinar
@@ -97,7 +104,16 @@ function lista() {
     estado: ESTADOS.indexOf(String(r[16])) >= 0 ? String(r[16]) : 'Pendiente',
     pedidoMicro: r[17] instanceof Date ? r[17].toISOString() : String(r[17] || '')
   }));
-  return responder({ ok: true, filas: filas, actualizado: new Date().toISOString() });
+  const vis = hojaExtra('Visitas', ENC_VISITAS).getDataRange().getValues().slice(1)
+    .filter(r => r[0] !== '')
+    .map(r => ({ dia: r[0] instanceof Date ? Utilities.formatDate(r[0], ZONA, 'yyyy-MM-dd') : String(r[0]),
+      visitas: Number(r[1]) || 0, visitantes: Number(r[2]) || 0 }));
+  const compras = hojaExtra('Compras', ENC_COMPRAS).getDataRange().getValues().slice(1)
+    .filter(r => r[0] !== '')
+    .map(r => ({ fecha: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), paraDia: String(r[1]), pide: String(r[2]),
+      hora: String(r[3]), pays: Number(r[8]) || 0, costoPays: Number(r[9]) || 0, tartas: String(r[10]),
+      cantTartas: Number(r[11]) || 0, costoTartas: Number(r[12]) || 0, total: Number(r[13]) || 0 }));
+  return responder({ ok: true, filas: filas, visitas: vis, compras: compras, actualizado: new Date().toISOString() });
 }
 
 function cambiarEstado(d) {
@@ -116,8 +132,9 @@ function cambiarEstado(d) {
         hoja.getRange(i + 2, COL.estado).setValue(estado);
         if (estado === 'Pedido') hoja.getRange(i + 2, COL.micro).setValue(new Date());
       });
-      SpreadsheetApp.flush();
     }
+    if (estado === 'Pedido' && d.compra) guardarCompra(d.compra, folios);
+    SpreadsheetApp.flush();
   } finally {
     try { candado.releaseLock(); } catch (x) {}
   }
@@ -152,6 +169,60 @@ function eliminar(d) {
     try { candado.releaseLock(); } catch (x) {}
   }
   return lista();
+}
+
+// Lo que se le pidió a Pay's «El Vergel»: pays por sabor, tartas y la cuenta
+function guardarCompra(c, folios) {
+  const num = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+  const cant = SABORES.map(s => num(c.cant && c.cant[s], 5000));
+  const pays = cant.reduce((a, b) => a + b, 0);
+  const costoPays = pays * num(c.costoPay, 1000);
+  const tartas = (Array.isArray(c.tartas) ? c.tartas : []).slice(0, 10)
+    .map(t => ({ sabor: limpiar(t.sabor, 40), cantidad: num(t.cantidad, 500), costo: num(t.costo, 100000) }))
+    .filter(t => t.cantidad > 0);
+  const cantTartas = tartas.reduce((a, t) => a + t.cantidad, 0);
+  const costoTartas = tartas.reduce((a, t) => a + t.cantidad * t.costo, 0);
+  const texto = tartas.map(t => t.cantidad + ' de ' + (t.sabor || 'tarta') + (t.costo ? ' a $' + t.costo : '')).join(', ');
+  hojaExtra('Compras', ENC_COMPRAS).appendRow([new Date(), "'" + limpiar(c.paraDia, 60), limpiar(c.pide, 60), "'" + limpiar(c.hora, 20), // ' = que la hoja no lo convierta en hora
+    ...cant, pays, costoPays, texto, cantTartas, costoTartas, costoPays + costoTartas, folios.join(', ')]);
+}
+
+// Cuenta una visita a haz-pedido.html (una fila por día)
+function visita(d) {
+  const candado = LockService.getScriptLock();
+  try {
+    candado.waitLock(10000);
+    const hoja = hojaExtra('Visitas', ENC_VISITAS);
+    const dia = Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd');
+    const ult = hoja.getLastRow();
+    const nuevo = d.nuevo ? 1 : 0;
+    let previo = ult > 1 ? hoja.getRange(ult, 1).getValue() : '';
+    if (previo instanceof Date) previo = Utilities.formatDate(previo, ZONA, 'yyyy-MM-dd');
+    if (String(previo) === dia) {
+      const r = hoja.getRange(ult, 2, 1, 2), v = r.getValues()[0];
+      r.setValues([[(Number(v[0]) || 0) + 1, (Number(v[1]) || 0) + nuevo]]);
+    } else {
+      hoja.appendRow([dia, 1, nuevo]);
+    }
+  } catch (x) {
+    return responder({ ok: false });
+  } finally {
+    try { candado.releaseLock(); } catch (x) {}
+  }
+  return responder({ ok: true });
+}
+
+function hojaExtra(nombre, encabezados) {
+  const libro = SpreadsheetApp.openById(ID_LIBRO);
+  let hoja = libro.getSheetByName(nombre);
+  if (!hoja) {
+    hoja = libro.insertSheet(nombre);
+    hoja.getRange('A:A').setNumberFormat(nombre === 'Visitas' ? '@' : 'dd/mm/yyyy hh:mm');
+    hoja.appendRow(encabezados);
+    hoja.getRange(1, 1, 1, encabezados.length).setFontWeight('bold').setBackground('#a3123f').setFontColor('#ffffff');
+    hoja.setFrozenRows(1);
+  }
+  return hoja;
 }
 
 function doGet() {

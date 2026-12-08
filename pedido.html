@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilos.css?v=3">
-<link rel="stylesheet" href="panel.css?v=3">
+<link rel="stylesheet" href="panel.css?v=4">
 </head>
 <body class="panel-body">
 
@@ -48,7 +48,12 @@
     <button id="salir" class="icono-btn texto-btn">Salir</button>
   </header>
 
-  <main class="panel-main">
+  <nav class="vistas" role="tablist" aria-label="Secciones">
+    <button role="tab" data-v="pedidos" aria-selected="true">📦 Pedidos</button>
+    <button role="tab" data-v="numeros" aria-selected="false">📊 Ganancias</button>
+  </nav>
+
+  <main class="panel-main" id="vista-pedidos">
     <section class="tarjeta micro">
       <div class="micro-cab">
         <div>
@@ -79,6 +84,19 @@
       </div>
       <p id="por-vendedor" class="por-vendedor"></p>
 
+      <div class="vergel">
+        <label class="campo-mini"><span>¿Quién pide?</span>
+          <select id="pide"><option value="Omar Carmona">Omar Carmona</option><option value="Cristi">Cristi</option></select>
+        </label>
+        <label class="campo-mini"><span>Paso por ellos a las</span><input type="time" id="hora" value="19:00"></label>
+      </div>
+      <div class="tartas-caja">
+        <p class="tartas-tit">🥧 Tartas <small>(opcional)</small></p>
+        <div id="tartas" class="tartas"></div>
+        <button type="button" class="mini" id="mas-tarta">+ Agregar tartas</button>
+      </div>
+      <p id="cuenta" class="cuenta"></p>
+
       <div class="acciones">
         <button class="boton" id="pdf">📄 PDF para Pay's «El Vergel»</button>
         <a class="boton whatsapp" id="wa-micro" target="_blank" rel="noopener">Mandar a El Vergel por WhatsApp</a>
@@ -96,6 +114,52 @@
         <button data-q="Omar" aria-pressed="false">Clientes de Omar</button>
       </div>
       <div id="lista" class="lista"></div>
+    </section>
+  </main>
+
+  <!-- Ganancias y estadísticas -->
+  <main class="panel-main numeros" id="vista-numeros" hidden>
+    <p class="nota-calc">Ganancia neta = lo que pagan los clientes − $<span id="costo-pay">14</span> por pay. Cuenta todos los pedidos menos los cancelados.</p>
+    <div class="tiles" id="tiles"></div>
+
+    <section class="tarjeta">
+      <h2>Ganancia por semana</h2>
+      <p class="ayuda">Las últimas 8 semanas (de lunes a domingo).</p>
+      <div class="barras" id="semanas"></div>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Mes por mes</h2>
+      <div class="tabla-caja"><table class="tabla" id="meses"></table></div>
+    </section>
+
+    <section class="tarjeta">
+      <div class="tit-fila">
+        <h2>¿Qué se vende más?</h2>
+        <div class="periodo" role="group" aria-label="Periodo">
+          <button data-p="semana" aria-pressed="false">Esta semana</button>
+          <button data-p="mes" aria-pressed="true">Este mes</button>
+          <button data-p="todo" aria-pressed="false">Todo</button>
+        </div>
+      </div>
+      <div id="ranking" class="ranking"></div>
+      <h3 class="sub">Cristi y Omar</h3>
+      <div id="vendedores" class="vendedores"></div>
+      <h3 class="sub">Indicadores</h3>
+      <div id="indicadores" class="indicadores"></div>
+      <h3 class="sub">Mejores clientes</h3>
+      <ol id="clientes" class="clientes"></ol>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Visitas a la página de pedidos</h2>
+      <p class="ayuda">Cuántas veces se abrió haz-pedido.html. «Personas» cuenta un celular una sola vez al día.</p>
+      <div id="visitas" class="indicadores"></div>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Compras a Pay's «El Vergel»</h2>
+      <div id="compras"></div>
     </section>
   </main>
 </div>
@@ -132,10 +196,10 @@
   </form>
 </dialog>
 
-<script src="comun.js?v=3"></script>
+<script src="comun.js?v=4"></script>
 <script src="vendor/jspdf-4.2.1.umd.min.js" defer></script>
 <script src="vendor/jspdf-autotable-5.0.8.min.js" defer></script>
 <script src="vendor/pdf-fonts.js" defer></script>
-<script src="pedido.js?v=6" defer></script>
+<script src="pedido.js?v=7" defer></script>
 </body>
 </html>
