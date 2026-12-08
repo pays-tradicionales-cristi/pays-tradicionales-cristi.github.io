@@ -68,6 +68,7 @@
   try {
     const g = JSON.parse(localStorage.getItem('pays-cliente') || '{}');
     if (g.nombre) $('#nombre').value = g.nombre;
+    if (g.telefono) $('#telefono').value = g.telefono;
     if (g.direccion) $('#direccion').value = g.direccion;
   } catch (e) {}
 
@@ -83,18 +84,22 @@
     tarjeta.querySelector('h2').after(aviso);
     tarjeta.classList.remove('falta'); void tarjeta.offsetWidth; tarjeta.classList.add('falta');
     tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (foco.matches('input[type=text], input:not([type]), textarea')) setTimeout(() => foco.focus({ preventScroll: true }), 450);
+    if (foco.matches('input[type=text], input[type=tel], input:not([type]), textarea')) setTimeout(() => foco.focus({ preventScroll: true }), 450);
   }
   function ocultarError() {
     document.querySelectorAll('.tarjeta.falta').forEach(t => t.classList.remove('falta'));
     document.querySelectorAll('.aviso').forEach(a => a.remove());
   }
-  ['#nombre', '#direccion', '#otra'].forEach(s => $(s).addEventListener('input', ocultarError));
+  ['#nombre', '#telefono', '#direccion', '#otra'].forEach(s => $(s).addEventListener('input', ocultarError));
+
+  const soloDigitos = t => t.replace(/\D/g, '').replace(/^(52|521)(?=\d{10}$)/, '');
+  const telBonito = t => t.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
 
   function leer() {
     const n = totalPays();
     const d = {
       nombre: $('#nombre').value.trim().replace(/\s+/g, ' '),
+      telefono: soloDigitos($('#telefono').value),
       entrega: valorRadio('entrega'),
       direccion: $('#direccion').value.trim(),
       otra: $('#otra').value.trim(),
@@ -107,6 +112,7 @@
     if (n === 0) return mostrarError('Elige al menos un pay', cont);
     if (!P.VENDEDORES[d.vendedor]) return mostrarError('Elige con quién haces tu pedido: Cristi u Omar.', document.querySelector('input[name="vendedor"]'));
     if (d.nombre.length < 2) return mostrarError('Escribe tu nombre para tu pedido.', $('#nombre'));
+    if (d.telefono.length !== 10) return mostrarError('Escribe tu WhatsApp a 10 dígitos.', $('#telefono'));
     if (!d.entrega) return mostrarError('Elige cómo te los hacemos llegar.', document.querySelector('input[name="entrega"]'));
     if (d.entrega === 'domicilio' && d.direccion.length < 6) return mostrarError('Escribe tu dirección para llevarte los pays.', $('#direccion'));
     if (d.entrega === 'otra' && d.otra.length < 3) return mostrarError('Cuéntanos cuál alternativa prefieres.', $('#otra'));
@@ -141,7 +147,7 @@
     $('#conf-bolsitas').textContent = `${n} ${n === 1 ? 'pay' : 'pays'} en ${b} ${b === 1 ? 'bolsita' : 'bolsitas'}`;
     $('#conf-total').textContent = P.dinero(P.total(n));
     const dl = $('#conf-datos'); dl.innerHTML = '';
-    [['Pedido con', P.VENDEDORES[d.vendedor].nombre], ['Nombre', d.nombre], ['Entrega', detalleEntrega(d)], ['Pago', P.PAGOS[d.pago]], ...(d.notas ? [['Notas', d.notas]] : [])]
+    [['Pedido con', P.VENDEDORES[d.vendedor].nombre], ['Nombre', d.nombre], ['WhatsApp', telBonito(d.telefono)], ['Entrega', detalleEntrega(d)], ['Pago', P.PAGOS[d.pago]], ...(d.notas ? [['Notas', d.notas]] : [])]
       .forEach(([k, v]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); });
     $('#conf-error').hidden = true;
     $('#si-confirmo').disabled = false;
@@ -157,7 +163,7 @@
     const btn = $('#si-confirmo');
     btn.disabled = true; btn.textContent = 'Guardando tu pedido…';
     const envio = {
-      vendedor: datos.vendedor, nombre: datos.nombre,
+      vendedor: datos.vendedor, nombre: datos.nombre, telefono: datos.telefono,
       queso: datos.cantidades.queso, zarzamora: datos.cantidades.zarzamora,
       chocolate: datos.cantidades.chocolate, elote: datos.cantidades.elote,
       entrega: datos.entrega, detalle: datos.entrega === 'domicilio' ? datos.direccion : datos.entrega === 'otra' ? datos.otra : '',
@@ -181,7 +187,7 @@
       ce.hidden = false;
       return;
     }
-    try { localStorage.setItem('pays-cliente', JSON.stringify({ nombre: datos.nombre, direccion: datos.direccion })); } catch (e) {}
+    try { localStorage.setItem('pays-cliente', JSON.stringify({ nombre: datos.nombre, telefono: datos.telefono, direccion: datos.direccion })); } catch (e) {}
     dlg.close();
     mostrarGracias(folio);
   });

@@ -49,10 +49,14 @@
     </section>
 
     <section class="tarjeta">
-      <h2><span class="num">3</span> Tu nombre</h2>
+      <h2><span class="num">3</span> Tus datos</h2>
       <label class="campo">
-        <span>¿A nombre de quién va el pedido?</span>
+        <span>Tu nombre</span>
         <input id="nombre" name="nombre" autocomplete="name" maxlength="80" required placeholder="Ej. Ana López">
+      </label>
+      <label class="campo">
+        <span>Tu WhatsApp</span>
+        <input id="telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" required placeholder="10 dígitos, ej. 734 123 4567">
       </label>
     </section>
 
@@ -119,7 +123,7 @@
   <h1 id="gracias-titulo">¡Gracias!</h1>
   <p id="gracias-texto"></p>
   <p class="folio">Tu folio: <b id="folio"></b></p>
-  <p class="ayuda centro"><b>Último paso:</b> toca el botón verde y envía el mensaje. Así nos llega tu pedido con tu número y te confirmamos la entrega.</p>
+  <p class="ayuda centro"><b>Último paso:</b> toca el botón verde y envía el mensaje para confirmarte la entrega.</p>
   <a class="boton whatsapp" id="wa-1" target="_blank" rel="noopener">Enviar mi pedido</a>
   <button class="enlace" id="otro">Hacer otro pedido</button>
 </main>
@@ -131,7 +135,7 @@
 </footer>
 
 <script src="comun.js?v=3"></script>
-<script src="haz-pedido.js?v=4"></script>
+<script src="haz-pedido.js?v=5"></script>
 <script src="musica.js?v=2"></script>
 </body>
 </html>
