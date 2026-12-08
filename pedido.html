@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pedidos · Pays Tradicionales Cristi</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#a3123f">
+<meta property="og:title" content="Pedidos · Pays Tradicionales Cristi">
+<meta property="og:description" content="Panel privado de pedidos. Requiere clave.">
+<meta property="og:image" content="https://pays-tradicionales-cristi.github.io/img/og.jpg">
+<link rel="icon" href="img/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css?v=1">
+<link rel="stylesheet" href="panel.css?v=1">
+</head>
+<body class="panel-body">
+
+<!-- Acceso -->
+<main id="acceso" class="acceso">
+  <img class="logo" src="img/logo.webp" alt="Pays Tradicionales Cristi" width="600" height="600">
+  <h1>Pedidos</h1>
+  <p class="ayuda centro">Escribe la clave para ver los pedidos.</p>
+  <form id="form-clave" class="tarjeta">
+    <label class="campo">
+      <span>Clave</span>
+      <div class="clave-fila">
+        <input id="clave" type="password" autocomplete="current-password" required>
+        <button type="button" id="ver-clave" class="ojo" aria-label="Mostrar la clave">👁</button>
+      </div>
+    </label>
+    <p id="error-clave" class="error" role="alert" hidden></p>
+    <button class="boton" id="entrar">Entrar</button>
+  </form>
+</main>
+
+<!-- Panel -->
+<div id="panel" hidden>
+  <header class="panel-cab">
+    <img src="img/logo.webp" alt="" width="64" height="64">
+    <div>
+      <h1>Pedidos</h1>
+      <p id="actualizado">—</p>
+    </div>
+    <button id="recargar" class="icono-btn" aria-label="Actualizar">⟳</button>
+    <button id="salir" class="icono-btn texto-btn">Salir</button>
+  </header>
+
+  <main class="panel-main">
+    <section class="tarjeta micro">
+      <div class="micro-cab">
+        <div>
+          <p class="micro-eti">Próximo pedido a la micro empresa</p>
+          <h2 id="proximo">—</h2>
+        </div>
+        <label class="dias">
+          <span>Días</span>
+          <select id="dias">
+            <option value="2,4">Martes y jueves</option>
+            <option value="3,5">Miércoles y viernes</option>
+          </select>
+        </label>
+      </div>
+
+      <nav class="pestanas" role="tablist">
+        <button role="tab" data-f="Pendiente" aria-selected="true">Por pedir <b></b></button>
+        <button role="tab" data-f="Pedido">Ya pedidos <b></b></button>
+        <button role="tab" data-f="Entregado">Entregados <b></b></button>
+        <button role="tab" data-f="todos">Todos <b></b></button>
+      </nav>
+
+      <div id="totales" class="totales"></div>
+      <div class="resumen-total">
+        <span id="res-pays">0 pays</span>
+        <span id="res-bolsitas">0 bolsitas</span>
+        <b id="res-dinero">$0</b>
+      </div>
+
+      <div class="acciones">
+        <button class="boton" id="pdf">📄 PDF para la micro empresa</button>
+        <a class="boton whatsapp" id="wa-micro" target="_blank" rel="noopener">Mandar por WhatsApp</a>
+        <label class="check"><input type="checkbox" id="pdf-detalle"> Incluir en el PDF la lista de clientes</label>
+        <button class="boton secundario" id="marcar-pedido">✔ Ya le hice este pedido a la micro empresa</button>
+      </div>
+      <p id="estado" class="estado" role="status"></p>
+    </section>
+
+    <section>
+      <h2 class="lista-tit" id="lista-tit">Pedidos</h2>
+      <div id="lista" class="lista"></div>
+    </section>
+  </main>
+</div>
+
+<script src="comun.js?v=1"></script>
+<script src="vendor/jspdf-4.2.1.umd.min.js" defer></script>
+<script src="vendor/jspdf-autotable-5.0.8.min.js" defer></script>
+<script src="vendor/pdf-fonts.js" defer></script>
+<script src="pedido.js?v=1" defer></script>
+</body>
+</html>

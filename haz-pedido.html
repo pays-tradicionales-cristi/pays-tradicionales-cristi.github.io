@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haz tu pedido · Pays Tradicionales Cristi</title>
+<meta name="description" content="Pays estilo cubilete hechos con cariño: queso, zarzamora, chocolate y elote. 1 por $23 o 2 por $45.">
+<meta name="theme-color" content="#a3123f">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Haz tu pedido · Pays Tradicionales Cristi">
+<meta property="og:description" content="Queso, zarzamora, chocolate y elote. 1 por $23 o 2 por $45. ¡Pide los tuyos aquí!">
+<meta property="og:image" content="https://pays-tradicionales-cristi.github.io/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://pays-tradicionales-cristi.github.io/haz-pedido.html">
+<link rel="icon" href="img/icono.png">
+<link rel="apple-touch-icon" href="img/icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css?v=1">
+</head>
+<body>
+<header class="portada">
+  <img class="logo" src="img/logo.webp" alt="Pays Tradicionales Cristi" width="600" height="600">
+  <p class="lema">Pays estilo cubilete, hechos en casa con mucho cariño</p>
+  <div class="precio-chip"><span><b>1</b> por <b>$23</b></span><i>·</i><span><b>2</b> por <b>$45</b></span></div>
+</header>
+
+<main id="formulario-vista">
+  <form id="pedido" novalidate>
+    <section class="tarjeta">
+      <h2><span class="num">1</span> Elige tus pays</h2>
+      <p class="ayuda">Puedes combinar sabores: cada 2 pays cuestan $45. Van hasta 4 en cada bolsita.</p>
+      <div id="sabores" class="sabores"></div>
+    </section>
+
+    <section class="tarjeta">
+      <h2><span class="num">2</span> Tus datos</h2>
+      <label class="campo">
+        <span>Tu nombre</span>
+        <input id="nombre" name="nombre" autocomplete="name" maxlength="80" required placeholder="Ej. Ana López">
+      </label>
+      <label class="campo">
+        <span>Tu WhatsApp</span>
+        <input id="telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" required placeholder="10 dígitos, ej. 734 123 4567">
+      </label>
+    </section>
+
+    <section class="tarjeta">
+      <h2><span class="num">3</span> ¿Cómo te los hacemos llegar?</h2>
+      <div class="opciones" role="radiogroup" aria-label="Entrega">
+        <label class="opcion"><input type="radio" name="entrega" value="omar"><span>🚶 Paso a recogerlos con Omar</span></label>
+        <label class="opcion"><input type="radio" name="entrega" value="domicilio"><span>🏠 Me los traes a mi domicilio</span></label>
+        <label class="opcion"><input type="radio" name="entrega" value="otra"><span>💬 Otra alternativa</span></label>
+      </div>
+      <label class="campo" id="campo-direccion" hidden>
+        <span>Tu dirección</span>
+        <textarea id="direccion" rows="2" maxlength="250" autocomplete="street-address" placeholder="Calle, número, colonia y alguna referencia"></textarea>
+      </label>
+      <label class="campo" id="campo-otra" hidden>
+        <span>¿Cuál alternativa?</span>
+        <input id="otra" maxlength="200" placeholder="Ej. Nos vemos en el trabajo a las 2">
+      </label>
+    </section>
+
+    <section class="tarjeta">
+      <h2><span class="num">4</span> ¿Cómo pagas?</h2>
+      <div class="opciones dos" role="radiogroup" aria-label="Pago">
+        <label class="opcion"><input type="radio" name="pago" value="transferencia"><span>📲 Transferencia</span></label>
+        <label class="opcion"><input type="radio" name="pago" value="efectivo"><span>💵 Efectivo</span></label>
+      </div>
+      <p class="ayuda" id="nota-transferencia" hidden>Te mandamos los datos para la transferencia por WhatsApp.</p>
+      <label class="campo">
+        <span>¿Algo más que debamos saber? <small>(opcional)</small></span>
+        <textarea id="notas" rows="2" maxlength="300" placeholder="Ej. Es para un regalo, después de las 5 pm…"></textarea>
+      </label>
+    </section>
+
+    <p id="error" class="error" role="alert" hidden></p>
+  </form>
+</main>
+
+<div class="barra" id="barra">
+  <div class="barra-resumen">
+    <b id="barra-total">$0</b>
+    <span id="barra-detalle">Elige tus pays</span>
+  </div>
+  <button type="submit" form="pedido" class="boton" id="revisar">Revisar mi pedido</button>
+</div>
+
+<!-- Confirmación del pedido -->
+<dialog id="confirmar" aria-labelledby="conf-titulo">
+  <div class="dialogo">
+    <img class="dialogo-img" src="img/canasta-mono.webp" alt="" width="900" height="600">
+    <h2 id="conf-titulo"></h2>
+    <p id="conf-texto" class="conf-texto"></p>
+    <ul id="conf-lista" class="conf-lista"></ul>
+    <div class="conf-total"><span id="conf-bolsitas"></span><b id="conf-total"></b></div>
+    <dl id="conf-datos" class="conf-datos"></dl>
+    <p class="pregunta">¿Este es tu pedido?</p>
+    <button class="boton" id="si-confirmo">Sí, confirmo mi pedido</button>
+    <button class="boton secundario" id="cambiar">Quiero cambiar algo</button>
+    <p id="conf-error" class="error" role="alert" hidden></p>
+  </div>
+</dialog>
+
+<!-- Pedido recibido -->
+<main id="gracias-vista" class="gracias" hidden>
+  <img src="img/canasta-cuadros.webp" alt="" class="gracias-img" width="900" height="560">
+  <h1 id="gracias-titulo">¡Gracias!</h1>
+  <p id="gracias-texto"></p>
+  <p class="folio">Tu folio: <b id="folio"></b></p>
+  <p class="ayuda centro">Último paso: mándanos tu pedido por WhatsApp para confirmarte la entrega.</p>
+  <a class="boton whatsapp" id="wa-cristi" target="_blank" rel="noopener">Enviar mi pedido a Cristi</a>
+  <a class="boton secundario" id="wa-omar" target="_blank" rel="noopener">o enviarlo a Omar</a>
+  <button class="enlace" id="otro">Hacer otro pedido</button>
+</main>
+
+<footer class="pie">
+  <img src="img/bolsas.webp" alt="Bolsitas de 4 pays de Pays Tradicionales Cristi" width="700" height="994" loading="lazy">
+  <p>Pays Tradicionales Cristi · Hechos con amor 💗</p>
+  <p class="pie-tel">WhatsApp: Cristi 734 158 4752 · Omar 734 129 6565</p>
+</footer>
+
+<script src="comun.js?v=1"></script>
+<script src="haz-pedido.js?v=1"></script>
+</body>
+</html>
