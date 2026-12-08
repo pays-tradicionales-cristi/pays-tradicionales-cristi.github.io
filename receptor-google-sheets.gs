@@ -10,7 +10,7 @@ const HOJA = 'Pedidos';
 const CLAVE_PANEL = 'PON_AQUI_LA_CLAVE';
 const SABORES = ['queso', 'zarzamora', 'chocolate', 'elote'];
 const ENCABEZADOS = ['Folio', 'Fecha', 'Cliente de', 'Nombre', 'WhatsApp', 'Queso', 'Zarzamora', 'Chocolate', 'Elote',
-  'Total pays', 'Bolsitas', 'Total $', 'Entrega', 'Detalle de entrega', 'Pago', 'Notas', 'Estado', 'Pedido a micro empresa'];
+  'Total pays', 'Bolsitas', 'Total $', 'Entrega', 'Detalle de entrega', 'Pago', 'Notas', 'Estado', 'Pedido a El Vergel'];
 const VENDEDORES = { cristi: 'Cristi', omar: 'Omar' };
 const ENTREGAS = { recoger: 'Paso a recogerlos', domicilio: 'Me los traes a mi domicilio', otra: 'Otra alternativa' };
 const PAGOS = { transferencia: 'Transferencia', efectivo: 'Efectivo' };

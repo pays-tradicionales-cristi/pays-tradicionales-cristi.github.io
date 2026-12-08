@@ -127,7 +127,7 @@
     $('#por-vendedor').textContent = `De Cristi: ${plural(porV('Cristi'), 'pay', 'pays')} · De Omar: ${plural(porV('Omar'), 'pay', 'pays')}`;
     $('#marcar-pedido').hidden = filtro !== 'Pendiente' || !v.length;
     $('#wa-micro').href = 'https://wa.me/?text=' + encodeURIComponent(textoMicro(t, n));
-    const titulos = { Pendiente: 'Pedidos por pedir', Pedido: 'Ya pedidos a la micro empresa', Entregado: 'Entregados', todos: 'Todos los pedidos' };
+    const titulos = { Pendiente: 'Pedidos por pedir', Pedido: 'Ya pedidos a El Vergel', Entregado: 'Entregados', todos: 'Todos los pedidos' };
     $('#lista-tit').textContent = titulos[filtro];
     pintarLista(quien === 'todos' ? v : v.filter(f => f.vendedor === quien));
   }
@@ -193,11 +193,11 @@
   $('#marcar-pedido').addEventListener('click', () => {
     const v = visibles();
     if (!v.length) return;
-    if (!confirm(`¿Marcar ${plural(v.length, 'pedido', 'pedidos')} como ya pedidos a la micro empresa?`)) return;
+    if (!confirm(`¿Marcar ${plural(v.length, 'pedido', 'pedidos')} como ya pedidos a El Vergel?`)) return;
     cambiarEstado(v.map(f => f.folio), 'Pedido', 'Listo: quedaron en «Ya pedidos».');
   });
 
-  /* ---------- PDF para la micro empresa ---------- */
+  /* ---------- PDF para Pay's «El Vergel» ---------- */
   const txt = v => String(v == null ? '' : v).normalize('NFC').replace(/\r\n?/g, '\n').replace(/[^ -ɏ -⁯\n]/gu, '');
   $('#pdf').addEventListener('click', () => {
     const v = visibles();
@@ -214,10 +214,11 @@
     doc.setFillColor(...vino).rect(0, 0, W, 34, 'F');
     t('PAYS TRADICIONALES CRISTI', C, 14, 11, 'bold', 'center', [255, 230, 236]);
     t('Pedido de pays', C, 26, 22, 'bold', 'center', [255, 255, 255]);
-    t('Para el ' + textoDia(proximoDia()).toLowerCase(), C, 46, 15, 'bold', 'center', vino);
-    t('Hecho el ' + fmt(new Date(), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }), C, 53, 9, 'normal', 'center');
+    t("Para Pay's «El Vergel»", C, 40, 12, 'bold', 'center', texto);
+    t('Para el ' + textoDia(proximoDia()).toLowerCase(), C, 49, 15, 'bold', 'center', vino);
+    t('Hecho el ' + fmt(new Date(), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }), C, 56, 9, 'normal', 'center');
     doc.autoTable({
-      startY: 62, margin: { left: M + 20, right: M + 20 },
+      startY: 64, margin: { left: M + 20, right: M + 20 },
       head: [['Sabor', 'Cantidad']],
       body: P.SABORES.map(s => [txt(s.nombre), String(tot[s.id])]),
       foot: [['TOTAL', String(n)]],
