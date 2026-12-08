@@ -18,9 +18,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=3">
+<link rel="stylesheet" href="estilos.css?v=4">
 </head>
 <body>
+<audio id="musica" src="musica.mp3" loop preload="auto"></audio>
+<button type="button" id="boton-musica" class="boton-musica" aria-pressed="false" aria-label="Poner la canción">
+  <span class="disco" aria-hidden="true">🎵</span>
+  <span class="ondas" aria-hidden="true"><i></i><i></i><i></i></span>
+</button>
 <header class="portada">
   <img class="logo" src="img/logo.webp" alt="Pays Tradicionales Cristi" width="600" height="600">
   <p class="lema">Pays estilo cubilete, hechos en casa con mucho cariño</p>
@@ -127,5 +132,6 @@
 
 <script src="comun.js?v=3"></script>
 <script src="haz-pedido.js?v=4"></script>
+<script src="musica.js?v=1"></script>
 </body>
 </html>
