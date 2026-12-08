@@ -15,12 +15,13 @@
   }
   const tocar = () => audio.play().then(pintar).catch(pintar);
 
+  /* En el celular, solo un toque completo (al soltar el dedo) o un clic da permiso para sonar.
+     Se intenta en cada toque hasta que de verdad suene. */
   function primerToque(e) {
-    if (e.target.closest('#boton-musica')) return;
-    quitar();
-    if (quiere && audio.paused) tocar();
+    if (!quiere || !audio.paused || (e.target.closest && e.target.closest('#boton-musica'))) return;
+    audio.play().then(() => { quitar(); pintar(); }).catch(() => {});
   }
-  const eventos = ['pointerdown', 'keydown', 'touchstart'];
+  const eventos = ['touchend', 'pointerup', 'click', 'keydown'];
   const quitar = () => eventos.forEach(ev => document.removeEventListener(ev, primerToque, true));
   eventos.forEach(ev => document.addEventListener(ev, primerToque, { capture: true, passive: true }));
 
