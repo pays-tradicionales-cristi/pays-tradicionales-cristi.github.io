@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilos.css?v=3">
-<link rel="stylesheet" href="panel.css?v=4">
+<link rel="stylesheet" href="panel.css?v=5">
 </head>
 <body class="panel-body">
 
@@ -95,6 +95,11 @@
         <div id="tartas" class="tartas"></div>
         <button type="button" class="mini" id="mas-tarta">+ Agregar tartas</button>
       </div>
+      <div class="tartas-caja calle-caja">
+        <p class="tartas-tit">🛒 Para vender en la calle <small>(opcional)</small></p>
+        <div id="calle" class="ed-sabores calle"></div>
+        <p id="calle-total" class="calle-total"></p>
+      </div>
       <p id="cuenta" class="cuenta"></p>
 
       <div class="acciones">
@@ -104,6 +109,12 @@
         <button class="boton secundario" id="marcar-pedido">✔ Ya le hice este pedido a El Vergel</button>
       </div>
       <p id="estado" class="estado" role="status"></p>
+    </section>
+
+    <section class="tarjeta" id="calle-pend" hidden>
+      <h2>🛒 Venta en la calle</h2>
+      <p class="ayuda">Cuando terminen de vender, registra cuántos sobraron y cuánto dinero juntaron. Así se cuenta la ganancia.</p>
+      <div id="lotes" class="lotes"></div>
     </section>
 
     <section>
@@ -119,7 +130,7 @@
 
   <!-- Ganancias y estadísticas -->
   <main class="panel-main numeros" id="vista-numeros" hidden>
-    <p class="nota-calc">Ganancia neta = lo que pagan los clientes − $<span id="costo-pay">14</span> por pay. Cuenta todos los pedidos menos los cancelados.</p>
+    <p class="nota-calc">Ganancia neta = lo que pagan los clientes − $<span id="costo-pay">14</span> por pay. Cuenta todos los pedidos menos los cancelados, y la venta en la calle cuando registras cuántos sobraron.</p>
     <div class="tiles" id="tiles"></div>
 
     <section class="tarjeta">
@@ -152,6 +163,13 @@
     </section>
 
     <section class="tarjeta">
+      <h2>🛒 Venta en la calle</h2>
+      <p class="ayuda" id="calle-per"></p>
+      <div id="calle-num" class="indicadores"></div>
+      <ul id="calle-lista" class="compras"></ul>
+    </section>
+
+    <section class="tarjeta">
       <h2>Visitas a la página de pedidos</h2>
       <p class="ayuda">Cuántas veces se abrió haz-pedido.html. «Personas» cuenta un celular una sola vez al día.</p>
       <div id="visitas" class="indicadores"></div>
@@ -163,6 +181,22 @@
     </section>
   </main>
 </div>
+
+<!-- Registrar la venta en la calle -->
+<dialog id="dlg-calle" aria-labelledby="calle-titulo">
+  <form id="form-calle" class="dialogo editar" novalidate>
+    <h2 id="calle-titulo">Venta en la calle</h2>
+    <p class="calle-sub" id="calle-sub"></p>
+    <p class="ed-eti">¿Cuántos sobraron de cada sabor?</p>
+    <div id="calle-sob" class="ed-sabores"></div>
+    <p class="ed-total" id="calle-vend"></p>
+    <label class="campo"><span>¿Cuánto dinero juntaron?</span><input id="calle-dinero" type="number" inputmode="decimal" min="0" step="1"></label>
+    <p class="calle-gan" id="calle-gan"></p>
+    <p id="calle-error" class="error" role="alert" hidden></p>
+    <button class="boton" id="calle-guardar">Guardar la venta</button>
+    <button type="button" class="boton secundario" id="calle-cancelar">Ahora no</button>
+  </form>
+</dialog>
 
 <!-- Editar un pedido -->
 <dialog id="editar" aria-labelledby="ed-titulo">
@@ -200,6 +234,6 @@
 <script src="vendor/jspdf-4.2.1.umd.min.js" defer></script>
 <script src="vendor/jspdf-autotable-5.0.8.min.js" defer></script>
 <script src="vendor/pdf-fonts.js" defer></script>
-<script src="pedido.js?v=8" defer></script>
+<script src="pedido.js?v=9" defer></script>
 </body>
 </html>

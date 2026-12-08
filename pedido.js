@@ -131,7 +131,8 @@
     $('#res-dinero').textContent = P.dinero(v.reduce((a, f) => a + P.total(f.pays), 0));
     const porV = nombre => v.filter(f => f.vendedor === nombre).reduce((a, f) => a + f.pays, 0);
     $('#por-vendedor').textContent = `De Cristi: ${plural(porV('Cristi'), 'pay', 'pays')} · De Omar: ${plural(porV('Omar'), 'pay', 'pays')}`;
-    $('#marcar-pedido').hidden = filtro !== 'Pendiente' || !v.length;
+    $('#marcar-pedido').hidden = filtro !== 'Pendiente' || !(v.length || totalCalle());
+    pintarLotes();
     pintarCuenta();
     const titulos = { Pendiente: 'Pedidos por pedir', Pedido: 'Ya pedidos a El Vergel', Entregado: 'Entregados', todos: 'Todos los pedidos' };
     $('#lista-tit').textContent = titulos[filtro];
@@ -208,14 +209,104 @@
     return { tv, costoPays, costoTartas, total: costoPays + costoTartas };
   }
   function pintarCuenta() {
-    const v = visibles(), n = v.reduce((a, f) => a + f.pays, 0), c = cuenta(n), partes = [];
+    const { t, n } = pedidoVergel(), c = cuenta(n), partes = [];
     if (n) partes.push(`${plural(n, 'pay', 'pays')} × ${P.dinero(P.COSTO_PAY)} = ${P.dinero(c.costoPays)}`);
     c.tv.forEach(x => partes.push(`${x.cantidad} ${nombreTarta(x).toLowerCase()}` + (x.costo ? ` × ${P.dinero(x.costo)} = ${P.dinero(x.cantidad * x.costo)}` : '')));
     $('#cuenta').innerHTML = partes.length ? `<span>Cuenta para El Vergel</span>${partes.map(x => `<i>${esc(x)}</i>`).join('')}<b>Total ${P.dinero(c.total)}</b>` : '';
     $('#cuenta').hidden = !partes.length;
-    $('#wa-micro').href = 'https://wa.me/?text=' + encodeURIComponent(textoMicro(sumar(v), n));
+    $('#wa-micro').href = 'https://wa.me/?text=' + encodeURIComponent(textoMicro(t, n));
   }
   pintarTartas();
+
+  /* ---------- Pays para vender en la calle ---------- */
+  const vacio = () => Object.fromEntries(P.SABORES.map(s => [s.id, 0]));
+  let calle = vacio();
+  try { calle = { ...vacio(), ...JSON.parse(localStorage.getItem('calle') || '{}') }; } catch (e) {}
+  const totalCalle = (o = calle) => P.SABORES.reduce((a, s) => a + (+o[s.id] || 0), 0);
+  // Lo que se le encarga a El Vergel: pedidos de la pestaña + los de la calle
+  function pedidoVergel() {
+    const v = visibles(), tc = sumar(v), np = v.reduce((a, f) => a + f.pays, 0), nc = totalCalle();
+    const t = Object.fromEntries(P.SABORES.map(s => [s.id, tc[s.id] + (+calle[s.id] || 0)]));
+    return { v, t, n: np + nc, np, nc };
+  }
+  function pintarCalle() {
+    $('#calle').innerHTML = P.SABORES.map(s => `
+      <div class="ed-sabor"><img src="${s.img}" alt=""><span>${esc(s.corto)}</span>
+        <button type="button" data-c="${s.id}" data-d="-1" aria-label="Uno menos de ${esc(s.corto)} para la calle">−</button>
+        <b>${+calle[s.id] || 0}</b>
+        <button type="button" data-c="${s.id}" data-d="1" aria-label="Uno más de ${esc(s.corto)} para la calle">+</button></div>`).join('');
+    const { np, nc } = pedidoVergel();
+    $('#calle-total').textContent = nc ? `Se encargan ${plural(np + nc, 'pay', 'pays')}: ${np} de pedidos + ${nc} para la calle` : '';
+  }
+  $('#calle').addEventListener('click', e => {
+    const b = e.target.closest('button[data-c]');
+    if (!b) return;
+    calle[b.dataset.c] = Math.max(0, Math.min(500, (+calle[b.dataset.c] || 0) + +b.dataset.d));
+    guardarLocal('calle', JSON.stringify(calle));
+    pintarCalle(); pintarCuenta();
+    $('#marcar-pedido').hidden = filtro !== 'Pendiente' || !(visibles().length || totalCalle());
+  });
+
+  // Ventas en la calle que falta registrar
+  const lotesAbiertos = () => compras.filter(c => totalCalle(c.calle || {}) > 0 && !c.registrada && c.id);
+  const sabTxt = o => P.SABORES.filter(s => +o[s.id]).map(s => `${s.corto} ${o[s.id]}`).join(' · ');
+  function pintarLotes() {
+    pintarCalle();
+    const l = lotesAbiertos();
+    $('#calle-pend').hidden = !l.length;
+    $('#lotes').innerHTML = l.map(c => `
+      <div class="lote"><div><b>${plural(totalCalle(c.calle), 'pay', 'pays')} · ${esc(fechaCorta(c.fecha))}</b><span>${esc(sabTxt(c.calle))}</span></div>
+        <button class="mini" data-lote="${esc(c.id)}">Registrar venta</button></div>`).join('');
+  }
+  const dlgC = $('#dlg-calle');
+  let lote = null, sob = {}, dineroEscrito = false;
+  function pintarSob() {
+    $('#calle-sob').innerHTML = P.SABORES.filter(s => +lote.calle[s.id]).map(s => `
+      <div class="ed-sabor"><img src="${s.img}" alt=""><span>${esc(s.corto)} <small>de ${lote.calle[s.id]}</small></span>
+        <button type="button" data-s="${s.id}" data-d="-1" aria-label="Sobró uno menos de ${esc(s.corto)}">−</button>
+        <b>${sob[s.id]}</b>
+        <button type="button" data-s="${s.id}" data-d="1" aria-label="Sobró uno más de ${esc(s.corto)}">+</button></div>`).join('');
+    const enc = totalCalle(lote.calle), vend = enc - totalCalle(sob);
+    $('#calle-vend').textContent = `Se vendieron ${plural(vend, 'pay', 'pays')} de ${enc}`;
+    if (!dineroEscrito) $('#calle-dinero').value = P.total(vend);
+    pintarGanCalle();
+  }
+  function pintarGanCalle() {
+    const g = (+$('#calle-dinero').value || 0) - totalCalle(lote.calle) * P.COSTO_PAY;
+    $('#calle-gan').textContent = `Ganancia: ${g < 0 ? '−' : ''}${P.dinero(Math.abs(g))} (dinero − ${totalCalle(lote.calle)} pays × ${P.dinero(P.COSTO_PAY)})`;
+  }
+  $('#lotes').addEventListener('click', e => {
+    const b = e.target.closest('button[data-lote]');
+    if (!b) return;
+    lote = compras.find(c => c.id === b.dataset.lote);
+    if (!lote) return;
+    sob = vacio(); dineroEscrito = false;
+    $('#calle-sub').textContent = `Encargados el ${fechaCorta(lote.fecha)}: ${sabTxt(lote.calle)}`;
+    $('#calle-error').hidden = true;
+    pintarSob();
+    dlgC.showModal();
+  });
+  $('#calle-sob').addEventListener('click', e => {
+    const b = e.target.closest('button[data-s]');
+    if (!b) return;
+    sob[b.dataset.s] = Math.max(0, Math.min(+lote.calle[b.dataset.s] || 0, sob[b.dataset.s] + +b.dataset.d));
+    pintarSob();
+  });
+  $('#calle-dinero').addEventListener('input', () => { dineroEscrito = true; pintarGanCalle(); });
+  $('#calle-cancelar').addEventListener('click', () => dlgC.close());
+  $('#form-calle').addEventListener('submit', async e => {
+    e.preventDefault();
+    const g = $('#calle-guardar'), err = $('#calle-error');
+    g.disabled = true; g.textContent = 'Guardando…'; err.hidden = true;
+    try {
+      recibir(await llamar({ accion: 'calle', id: lote.id, sobraron: sob, dinero: +$('#calle-dinero').value || 0 }));
+      dlgC.close();
+      $('#estado').textContent = 'Venta en la calle registrada.';
+    } catch (x) {
+      if (x.message === 'clave') { dlgC.close(); return salir(); }
+      err.textContent = 'No se pudo guardar. Revisa tu internet e inténtalo de nuevo.'; err.hidden = false;
+    } finally { g.disabled = false; g.textContent = 'Guardar la venta'; }
+  });
 
   function pintarLista(v) {
     const cont = $('#lista');
@@ -278,16 +369,20 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     cambiarEstado([b.dataset.folio], estado, `Pedido ${b.dataset.folio}: ${estado.toLowerCase()}.`);
   });
   $('#marcar-pedido').addEventListener('click', async () => {
-    const v = visibles();
-    if (!v.length) return;
-    const tv = tartasValidas(), extra = tv.length ? ` y ${tv.reduce((a, x) => a + x.cantidad, 0)} de tartas` : '';
-    if (!confirm(`¿Marcar ${plural(v.length, 'pedido', 'pedidos')}${extra} como ya pedidos a El Vergel?`)) return;
+    const { v, t, nc } = pedidoVergel();
+    if (!v.length && !nc) return;
+    const tv = tartasValidas(), partes = [];
+    if (v.length) partes.push(plural(v.length, 'pedido', 'pedidos'));
+    if (nc) partes.push(`${nc} pays para la calle`);
+    if (tv.length) partes.push(`${tv.reduce((a, x) => a + x.cantidad, 0)} de tartas`);
+    if (!confirm(`¿Ya le pediste a El Vergel ${partes.join(', ').replace(/, ([^,]*)$/, ' y $1')}?`)) return;
     const compra = {
-      paraDia: textoDia(proximoDia()), pide: $('#pide').value, hora: horaTxt(), cant: sumar(v),
-      costoPay: P.COSTO_PAY, tartas: tv
+      paraDia: textoDia(proximoDia()), pide: $('#pide').value, hora: horaTxt(), cant: t,
+      costoPay: P.COSTO_PAY, tartas: tv, calle: nc ? { ...calle } : null
     };
     if (await cambiarEstado(v.map(f => f.folio), 'Pedido', 'Listo: quedaron en «Ya pedidos».', compra)) {
-      tartas = []; guardarTartas(); pintarTartas(); pintarCuenta();
+      tartas = []; guardarTartas(); pintarTartas();
+      calle = vacio(); guardarLocal('calle', '{}'); pintarCalle(); pintarCuenta();
     }
   });
 
@@ -355,7 +450,7 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
   const txt = v => String(v == null ? '' : v).normalize('NFC').replace(/\r\n?/g, '\n').replace(/[^ -ɏ -⁯\n]/gu, '');
   $('#pdf').addEventListener('click', () => {
     const v = visibles();
-    if (!v.length) { $('#estado').textContent = 'No hay pedidos para el PDF en esta pestaña.'; return; }
+    if (!v.length && !totalCalle()) { $('#estado').textContent = 'No hay pedidos para el PDF en esta pestaña.'; return; }
     const { jsPDF } = window.jspdf, fuentes = window.GuestPdfFonts;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
     for (const [k, fam, est] of [['sans', 'Sans', 'normal'], ['bold', 'Sans', 'bold'], ['serif', 'Serif', 'normal']]) {
@@ -364,7 +459,7 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     const vino = [163, 18, 63], texto = [74, 35, 48], rosa = [253, 230, 236];
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 16, C = W / 2;
     const t = (s, x, y, size, est = 'normal', al = 'left', col = texto) => { doc.setFont('Sans', est).setFontSize(size).setTextColor(...col); doc.text(txt(s), x, y, { align: al }); };
-    const tot = sumar(v), n = v.reduce((a, f) => a + f.pays, 0), c = cuenta(n), pide = $('#pide').value, hora = horaTxt();
+    const { t: tot, n } = pedidoVergel(), c = cuenta(n), pide = $('#pide').value, hora = horaTxt();
     const ancho = W - 2 * (M + 14), X = M + 14;
     doc.setFillColor(...vino).rect(0, 0, W, 34, 'F');
     t('Pedido de pays', C, 21, 22, 'bold', 'center', [255, 255, 255]);
@@ -513,18 +608,29 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     const hoy = claves(new Date());
     const validos = filas.filter(f => f.estado !== 'Cancelado').map(f => ({ ...f, k: claves(f.fecha) })).filter(f => f.k);
     const deSemana = validos.filter(f => f.k.semana === hoy.semana), deMes = validos.filter(f => f.k.mes === hoy.mes);
+    // Venta en la calle ya registrada (cuenta en la fecha en que se encargó)
+    const lotes = compras.filter(c => c.registrada && totalCalle(c.calle || {}) > 0).map(c => {
+      const enc = totalCalle(c.calle), vend = enc - totalCalle(c.sobraron || {});
+      const porSabor = Object.fromEntries(P.SABORES.map(s => [s.id, (+c.calle[s.id] || 0) - (+(c.sobraron || {})[s.id] || 0)]));
+      return { ...c, k: claves(c.fecha), enc, vend, porSabor, costo: enc * P.COSTO_PAY, ganancia: c.dinero - enc * P.COSTO_PAY };
+    }).filter(c => c.k);
+    const rc = l => ({ lotes: l.length, enc: l.reduce((a, c) => a + c.enc, 0), pays: l.reduce((a, c) => a + c.vend, 0),
+      ventas: l.reduce((a, c) => a + c.dinero, 0), costo: l.reduce((a, c) => a + c.costo, 0), ganancia: l.reduce((a, c) => a + c.ganancia, 0) });
+    const junto = (v, l) => { const r = resumen(v), c = rc(l); return { r, c, pays: r.pays + c.pays, ventas: r.ventas + c.ventas, costo: r.costo + c.costo, ganancia: r.ganancia + c.ganancia }; };
+    const lSem = lotes.filter(c => c.k.semana === hoy.semana), lMes = lotes.filter(c => c.k.mes === hoy.mes);
 
     // Tarjetas: semana, mes y desde el inicio
-    $('#tiles').innerHTML = [['Esta semana', deSemana], ['Este mes', deMes], ['Desde el inicio', validos]].map(([tit, v]) => {
-      const r = resumen(v);
-      return `<div class="tile"><span class="tile-tit">${tit}</span><b>${P.dinero(r.ganancia)}</b><span class="tile-sub">de ganancia</span>
-        <p>Ventas ${P.dinero(r.ventas)} · Costo ${P.dinero(r.costo)}<br>${plural(r.pays, 'pay', 'pays')} · ${plural(r.pedidos, 'pedido', 'pedidos')}</p></div>`;
+    $('#tiles').innerHTML = [['Esta semana', deSemana, lSem], ['Este mes', deMes, lMes], ['Desde el inicio', validos, lotes]].map(([tit, v, l]) => {
+      const j = junto(v, l);
+      return `<div class="tile"><span class="tile-tit">${tit}</span><b>${P.dinero(j.ganancia)}</b><span class="tile-sub">de ganancia</span>
+        ${j.c.lotes ? `<small>Pedidos ${P.dinero(j.r.ganancia)} · Calle ${P.dinero(j.c.ganancia)}</small>` : ''}
+        <p>Ventas ${P.dinero(j.ventas)} · Costo ${P.dinero(j.costo)}<br>${plural(j.pays, 'pay vendido', 'pays vendidos')} · ${plural(j.r.pedidos, 'pedido', 'pedidos')}</p></div>`;
     }).join('');
 
     // Ganancia por semana: últimas 8
     const lunesHoy = new Date(hoy.semana + 'T00:00:00Z');
     const semanas = Array.from({ length: 8 }, (_, i) => new Date(lunesHoy.getTime() - (7 - i) * 7 * 864e5).toISOString().slice(0, 10))
-      .map(k => ({ k, r: resumen(validos.filter(f => f.k.semana === k)) }));
+      .map(k => ({ k, r: junto(validos.filter(f => f.k.semana === k), lotes.filter(c => c.k.semana === k)) }));
     const maxS = Math.max(1, ...semanas.map(x => x.r.ganancia));
     $('#semanas').innerHTML = semanas.map((x, i) => `
       <div class="col${i === 7 ? ' actual' : ''}" tabindex="0" title="Semana del ${diaCorto(x.k)}: ${P.dinero(x.r.ganancia)} de ganancia, ${plural(x.r.pays, 'pay', 'pays')}, ventas ${P.dinero(x.r.ventas)}">
@@ -534,20 +640,24 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
       </div>`).join('');
 
     // Mes por mes
-    const meses = [...new Set(validos.map(f => f.k.mes))].sort().reverse();
+    const meses = [...new Set([...validos, ...lotes].map(f => f.k.mes))].sort().reverse();
     $('#meses').innerHTML = `<thead><tr><th>Mes</th><th>Pedidos</th><th>Pays</th><th>Ventas</th><th>Costo</th><th>Ganancia</th></tr></thead><tbody>` +
-      (meses.length ? meses.map(m => { const r = resumen(validos.filter(f => f.k.mes === m)); return `<tr><td>${mesLargo(m)}</td><td>${r.pedidos}</td><td>${r.pays}</td><td>${P.dinero(r.ventas)}</td><td>${P.dinero(r.costo)}</td><td><b>${P.dinero(r.ganancia)}</b></td></tr>`; }).join('')
+      (meses.length ? meses.map(m => { const r = { ...junto(validos.filter(f => f.k.mes === m), lotes.filter(c => c.k.mes === m)) }; r.pedidos = r.r.pedidos; return `<tr><td>${mesLargo(m)}</td><td>${r.pedidos}</td><td>${r.pays}</td><td>${P.dinero(r.ventas)}</td><td>${P.dinero(r.costo)}</td><td><b>${P.dinero(r.ganancia)}</b></td></tr>`; }).join('')
         : '<tr><td colspan="6">Todavía no hay ventas.</td></tr>') + '</tbody>';
 
     // Lo que sigue, según el periodo elegido
     const v = periodo === 'semana' ? deSemana : periodo === 'mes' ? deMes : validos, r = resumen(v);
-    const tot = sumar(v), orden = [...P.SABORES].sort((a, b) => tot[b.id] - tot[a.id]), maxR = Math.max(1, ...orden.map(s => tot[s.id]));
-    $('#ranking').innerHTML = r.pays ? orden.map((s, i) => `
-      <div class="rk" title="${esc(s.nombre)}: ${tot[s.id]} de ${r.pays} pays">
+    const lp = periodo === 'semana' ? lSem : periodo === 'mes' ? lMes : lotes, cp = rc(lp);
+    // Sabores: pedidos + lo vendido en la calle
+    const tot = sumar(v);
+    lp.forEach(c => P.SABORES.forEach(s => { tot[s.id] += c.porSabor[s.id]; }));
+    const totPays = r.pays + cp.pays, orden = [...P.SABORES].sort((a, b) => tot[b.id] - tot[a.id]), maxR = Math.max(1, ...orden.map(s => tot[s.id]));
+    $('#ranking').innerHTML = totPays ? orden.map((s, i) => `
+      <div class="rk" title="${esc(s.nombre)}: ${tot[s.id]} de ${totPays} pays vendidos">
         <img src="${s.img}" alt="" width="46" height="38">
         <div class="rk-cuerpo"><span class="rk-nom">${i === 0 && tot[s.id] ? '👑 ' : ''}${esc(s.nombre)}</span>
           <div class="rk-pista"><div class="rk-barra" style="width:${tot[s.id] / maxR * 100}%"></div></div></div>
-        <span class="rk-num"><b>${tot[s.id]}</b> ${pct(tot[s.id], r.pays)}</span>
+        <span class="rk-num"><b>${tot[s.id]}</b> ${pct(tot[s.id], totPays)}</span>
       </div>`).join('') : '<p class="vacio">No hay ventas en este periodo.</p>';
 
     $('#vendedores').innerHTML = ['Cristi', 'Omar'].map(nom => {
@@ -582,6 +692,19 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
 
     const top = lista.sort((a, b) => b.pays - a.pays || b.ventas - a.ventas).slice(0, 5);
     $('#clientes').innerHTML = top.length ? top.map(c => `<li><span>${esc(c.nombre)}</span><span>${plural(c.pedidos, 'pedido', 'pedidos')} · ${plural(c.pays, 'pay', 'pays')} · <b>${P.dinero(c.ventas)}</b></span></li>`).join('') : '<li class="vacio">Todavía no hay clientes en este periodo.</li>';
+
+    // Venta en la calle, en el periodo elegido
+    const nomPer = { semana: 'esta semana', mes: 'este mes', todo: 'desde el inicio' }[periodo];
+    const abiertos = lotesAbiertos();
+    $('#calle-per').textContent = `Lo vendido ${nomPer} (cambia el periodo arriba, en «¿Qué se vende más?»).` + (abiertos.length ? ` Faltan por registrar ${plural(abiertos.length, 'encargo', 'encargos')}: hazlo en la pestaña Pedidos.` : '');
+    $('#calle-num').innerHTML = [
+      ind(P.dinero(cp.ganancia), 'Ganancia en la calle'),
+      ind(P.dinero(cp.ventas), 'Dinero juntado'),
+      ind(`${cp.pays} <small>de ${cp.enc}</small>`, 'Pays vendidos'),
+      ind(`${cp.enc - cp.pays} <small>(${pct(cp.enc - cp.pays, cp.enc)})</small>`, 'Pays que sobraron'),
+      ind(cp.pays ? P.dinero(+(cp.ventas / cp.pays).toFixed(2)) : '—', 'Precio promedio por pay')
+    ].join('');
+    $('#calle-lista').innerHTML = lp.slice(-5).reverse().map(c => `<li><span>${esc(fechaCorta(c.fecha))} · ${c.vend} de ${c.enc} vendidos</span><span>Juntaron ${P.dinero(c.dinero)} · <b>${c.ganancia < 0 ? '−' : ''}${P.dinero(Math.abs(c.ganancia))}</b></span></li>`).join('');
 
     // Visitas
     const vk = visitas.map(x => ({ ...x, k: claves(x.dia + 'T12:00:00') })).filter(x => x.k);

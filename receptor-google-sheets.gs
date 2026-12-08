@@ -22,14 +22,17 @@ const COL = { estado: 17, micro: 18 };
 const ZONA = 'America/Mexico_City';
 const ENC_VISITAS = ['Día', 'Visitas', 'Visitantes'];
 const ENC_COMPRAS = ['Fecha', 'Para el día', 'Pide', 'Pasa a las', 'Queso', 'Zarzamora', 'Chocolate', 'Elote',
-  'Total pays', 'Costo pays', 'Tartas', 'Cant. tartas', 'Costo tartas', 'Total a pagar', 'Folios'];
+  'Total pays', 'Costo pays', 'Tartas', 'Cant. tartas', 'Costo tartas', 'Total a pagar', 'Folios',
+  'Calle queso', 'Calle zarzamora', 'Calle chocolate', 'Calle elote', 'Calle total',
+  'Sobraron queso', 'Sobraron zarzamora', 'Sobraron chocolate', 'Sobraron elote', 'Dinero calle', 'Calle registrada', 'Id'];
+const CC = { calle: 16, sobraron: 21, id: 27 }; // columnas de la venta en la calle en «Compras»
 
 function doPost(e) {
   let d;
   try { d = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
   catch (x) { return responder({ ok: false, error: 'datos' }); }
   if (d.accion === 'visita') return visita(d);
-  if (['lista', 'estado', 'editar', 'eliminar'].indexOf(d.accion) >= 0) {
+  if (['lista', 'estado', 'editar', 'eliminar', 'calle'].indexOf(d.accion) >= 0) {
     if (typeof d.clave !== 'string' || d.clave !== CLAVE_PANEL || CLAVE_PANEL === 'PON_AQUI_LA_CLAVE') {
       Utilities.sleep(1500); // frena a quien intente adivinar
       return responder({ ok: false, error: 'clave' });
@@ -37,6 +40,7 @@ function doPost(e) {
     if (d.accion === 'lista') return lista();
     if (d.accion === 'estado') return cambiarEstado(d);
     if (d.accion === 'editar') return editar(d);
+    if (d.accion === 'calle') return cerrarCalle(d);
     return eliminar(d);
   }
   return nuevoPedido(d);
@@ -112,7 +116,9 @@ function lista() {
     .filter(r => r[0] !== '')
     .map(r => ({ fecha: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), paraDia: String(r[1]), pide: String(r[2]),
       hora: String(r[3]), pays: Number(r[8]) || 0, costoPays: Number(r[9]) || 0, tartas: String(r[10]),
-      cantTartas: Number(r[11]) || 0, costoTartas: Number(r[12]) || 0, total: Number(r[13]) || 0 }));
+      cantTartas: Number(r[11]) || 0, costoTartas: Number(r[12]) || 0, total: Number(r[13]) || 0,
+      calle: porSabor(r, CC.calle - 1), sobraron: porSabor(r, CC.sobraron - 1), dinero: Number(r[24]) || 0,
+      registrada: r[25] instanceof Date ? r[25].toISOString() : String(r[25] || ''), id: String(r[26] || '') }));
   return responder({ ok: true, filas: filas, visitas: vis, compras: compras, actualizado: new Date().toISOString() });
 }
 
@@ -171,7 +177,32 @@ function eliminar(d) {
   return lista();
 }
 
-// Lo que se le pidió a Pay's «El Vergel»: pays por sabor, tartas y la cuenta
+function porSabor(r, i) { const o = {}; SABORES.forEach((s, j) => { o[s] = Number(r[i + j]) || 0; }); return o; }
+
+// Al terminar de vender en la calle: cuántos sobraron de cada sabor y cuánto dinero se juntó
+function cerrarCalle(d) {
+  const candado = LockService.getScriptLock();
+  try {
+    candado.waitLock(20000);
+    const hoja = hojaExtra('Compras', ENC_COMPRAS);
+    const n = hoja.getLastRow() - 1;
+    if (n < 1) return responder({ ok: false, error: 'No encontré esa compra' });
+    const ids = hoja.getRange(2, CC.id, n, 1).getValues();
+    let fila = 0;
+    for (let i = 0; i < n; i++) if (String(ids[i][0]) === String(d.id || '')) fila = i + 2;
+    if (!fila) return responder({ ok: false, error: 'No encontré esa compra' });
+    const calle = hoja.getRange(fila, CC.calle, 1, 4).getValues()[0];
+    const sob = SABORES.map((s, j) => Math.max(0, Math.min(Number(calle[j]) || 0, Number(d.sobraron && d.sobraron[s]) || 0)));
+    const dinero = Math.max(0, Math.min(1000000, Number(d.dinero) || 0));
+    hoja.getRange(fila, CC.sobraron, 1, 6).setValues([[...sob, dinero, new Date()]]);
+    SpreadsheetApp.flush();
+  } finally {
+    try { candado.releaseLock(); } catch (x) {}
+  }
+  return lista();
+}
+
+// Lo que se le pidió a Pay's «El Vergel»: pays por sabor (de pedidos y para la calle), tartas y la cuenta
 function guardarCompra(c, folios) {
   const num = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
   const cant = SABORES.map(s => num(c.cant && c.cant[s], 5000));
@@ -183,8 +214,11 @@ function guardarCompra(c, folios) {
   const cantTartas = tartas.reduce((a, t) => a + t.cantidad, 0);
   const costoTartas = tartas.reduce((a, t) => a + t.cantidad * t.costo, 0);
   const texto = tartas.map(t => t.cantidad + ' de ' + (t.sabor || 'tarta') + (t.costo ? ' a $' + t.costo : '')).join(', ');
+  const calle = SABORES.map(s => num(c.calle && c.calle[s], 5000));
+  const calleTotal = calle.reduce((a, b) => a + b, 0);
   hojaExtra('Compras', ENC_COMPRAS).appendRow([new Date(), "'" + limpiar(c.paraDia, 60), limpiar(c.pide, 60), "'" + limpiar(c.hora, 20), // ' = que la hoja no lo convierta en hora
-    ...cant, pays, costoPays, texto, cantTartas, costoTartas, costoPays + costoTartas, folios.join(', ')]);
+    ...cant, pays, costoPays, texto, cantTartas, costoTartas, costoPays + costoTartas, folios.join(', '),
+    ...calle, calleTotal, '', '', '', '', '', '', 'C-' + Date.now()]);
 }
 
 // Cuenta una visita a haz-pedido.html (una fila por día)
@@ -221,6 +255,10 @@ function hojaExtra(nombre, encabezados) {
     hoja.appendRow(encabezados);
     hoja.getRange(1, 1, 1, encabezados.length).setFontWeight('bold').setBackground('#a3123f').setFontColor('#ffffff');
     hoja.setFrozenRows(1);
+  } else if (hoja.getLastColumn() < encabezados.length) {
+    // Columnas nuevas en una pestaña que ya existía
+    hoja.getRange(1, 1, 1, encabezados.length).setValues([encabezados])
+      .setFontWeight('bold').setBackground('#a3123f').setFontColor('#ffffff');
   }
   return hoja;
 }

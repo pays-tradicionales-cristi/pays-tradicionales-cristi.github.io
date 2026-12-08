@@ -173,3 +173,19 @@
   .vendedores { grid-template-columns: 1fr; }
   .tarta { grid-template-columns: 1fr 1fr 1fr auto; }
 }
+
+/* ---------- Venta en la calle ---------- */
+.calle-caja { background: #f3f8ff; border-color: #bcd3f2; }
+.calle .ed-sabor { background: #fff; padding: 4px 8px; }
+.calle .ed-sabor img { width: 36px; height: 30px; }
+.calle .ed-sabor button { width: 34px; height: 34px; font-size: 1.15rem; background: #2457a6; }
+.calle-total { margin: 8px 0 0; font-weight: 800; font-size: .9rem; color: #2457a6; text-align: center; }
+.calle-total:empty { display: none; }
+.lotes { display: grid; gap: 8px; margin-top: 10px; }
+.lote { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: #f3f8ff; border: 2px solid #bcd3f2; }
+.lote b { display: block; font-family: 'Fredoka', sans-serif; }
+.lote span { font-size: .85rem; color: var(--suave); font-weight: 700; }
+.lote .mini { background: #2457a6; color: #fff; }
+.calle-sub { text-align: center; color: var(--suave); font-weight: 700; margin: 4px 0 0; }
+.calle-gan { text-align: center; font-weight: 800; margin: 10px 0 0; padding: 10px; border-radius: 14px; background: var(--rosa-claro); color: var(--vino); }
+.tile small { display: block; margin-top: 2px; font-size: .78rem; font-weight: 700; color: var(--suave); }
