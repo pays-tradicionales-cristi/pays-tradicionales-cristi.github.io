@@ -2,7 +2,7 @@
  * Receptor de pedidos · Pays Tradicionales Cristi
  * Proyecto de Apps Script que escribe en la hoja indicada en ID_LIBRO.
  * - haz-pedido.html: guarda cada pedido en la pestaña "Pedidos" y devuelve su folio.
- * - pedido.html: con la clave correcta devuelve la lista y cambia el estado de los pedidos.
+ * - pedido.html: con la clave correcta devuelve la lista, cambia el estado, edita y elimina pedidos.
  * La clave real solo vive en el proyecto de Google, nunca en este repositorio.
  */
 const ID_LIBRO = '1K5Zu26aTrCq04LJGrkoI9FfYNuNMYJD9pOyn2ZP08aQ'; // hoja «Pedidos Pays Cristi»
@@ -22,34 +22,59 @@ function doPost(e) {
   let d;
   try { d = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
   catch (x) { return responder({ ok: false, error: 'datos' }); }
-  if (d.accion === 'lista' || d.accion === 'estado') {
+  if (['lista', 'estado', 'editar', 'eliminar'].indexOf(d.accion) >= 0) {
     if (typeof d.clave !== 'string' || d.clave !== CLAVE_PANEL || CLAVE_PANEL === 'PON_AQUI_LA_CLAVE') {
       Utilities.sleep(1500); // frena a quien intente adivinar
       return responder({ ok: false, error: 'clave' });
     }
-    return d.accion === 'lista' ? lista() : cambiarEstado(d);
+    if (d.accion === 'lista') return lista();
+    if (d.accion === 'estado') return cambiarEstado(d);
+    if (d.accion === 'editar') return editar(d);
+    return eliminar(d);
   }
   return nuevoPedido(d);
 }
 
-function nuevoPedido(d) {
+// Columnas C a P (Cliente de … Notas) a partir de lo que manda el formulario o el panel
+function leerPedido(d) {
   const vendedor = VENDEDORES[d.vendedor] || 'Cristi';
   const nombre = limpiar(d.nombre, 80);
   const telefono = String(d.telefono || '').replace(/\D/g, '').slice(-10);
   const cant = SABORES.map(s => Math.max(0, Math.min(60, parseInt(d[s], 10) || 0)));
   const pays = cant.reduce((a, b) => a + b, 0);
-  if (nombre.length < 2) return responder({ ok: false, error: 'Falta el nombre' });
-  if (pays < 1) return responder({ ok: false, error: 'Elige al menos un pay' });
-  if (!ENTREGAS[d.entrega] || !PAGOS[d.pago]) return responder({ ok: false, error: 'Faltan datos' });
+  if (nombre.length < 2) return { error: 'Falta el nombre' };
+  if (pays < 1) return { error: 'Elige al menos un pay' };
+  if (!ENTREGAS[d.entrega] || !PAGOS[d.pago]) return { error: 'Faltan datos' };
+  const total = Math.floor(pays / 2) * 45 + (pays % 2) * 23;
+  const entrega = d.entrega === 'recoger' ? 'Paso a recogerlos con ' + vendedor : ENTREGAS[d.entrega];
+  return { valores: [vendedor, nombre, telefono, ...cant, pays, Math.ceil(pays / 4), total,
+    entrega, limpiar(d.detalle, 250), PAGOS[d.pago], limpiar(d.notas, 300)] };
+}
+
+// Fila (2, 3, …) del folio, o 0 si no está
+function filaDe(hoja, folio) {
+  const n = hoja.getLastRow() - 1;
+  if (n < 1) return 0;
+  const col = hoja.getRange(2, 1, n, 1).getValues();
+  for (let i = 0; i < n; i++) if (String(col[i][0]) === folio) return i + 2;
+  return 0;
+}
+
+function nuevoPedido(d) {
+  const p = leerPedido(d);
+  if (p.error) return responder({ ok: false, error: p.error });
   const candado = LockService.getScriptLock();
   try {
     candado.waitLock(20000);
     const hoja = obtenerHoja();
-    const folio = 'P-' + ('000' + hoja.getLastRow()).slice(-4); // fila 1 = encabezados
-    const total = Math.floor(pays / 2) * 45 + (pays % 2) * 23;
-    const entrega = d.entrega === 'recoger' ? 'Paso a recogerlos con ' + vendedor : ENTREGAS[d.entrega];
-    hoja.appendRow([folio, new Date(), vendedor, nombre, telefono, ...cant, pays, Math.ceil(pays / 4), total,
-      entrega, limpiar(d.detalle, 250), PAGOS[d.pago], limpiar(d.notas, 300), 'Pendiente', '']);
+    // El folio sigue al mayor que exista (así no se repite aunque se eliminen pedidos)
+    let mayor = 0;
+    if (hoja.getLastRow() > 1) hoja.getRange(2, 1, hoja.getLastRow() - 1, 1).getValues()
+      .forEach(r => { const m = /^P-(\d+)$/.exec(String(r[0])); if (m) mayor = Math.max(mayor, +m[1]); });
+    mayor = Math.max(mayor, Number(PropertiesService.getScriptProperties().getProperty('ULTIMO_FOLIO')) || 0);
+    const folio = 'P-' + ('000' + (mayor + 1)).slice(-4);
+    PropertiesService.getScriptProperties().setProperty('ULTIMO_FOLIO', String(mayor + 1));
+    hoja.appendRow([folio, new Date(), ...p.valores, 'Pendiente', '']);
     SpreadsheetApp.flush();
     return responder({ ok: true, folio: folio });
   } catch (err) {
@@ -93,6 +118,36 @@ function cambiarEstado(d) {
       });
       SpreadsheetApp.flush();
     }
+  } finally {
+    try { candado.releaseLock(); } catch (x) {}
+  }
+  return lista();
+}
+
+function editar(d) {
+  const p = leerPedido(d);
+  if (p.error) return responder({ ok: false, error: p.error });
+  const candado = LockService.getScriptLock();
+  try {
+    candado.waitLock(20000);
+    const hoja = obtenerHoja();
+    const fila = filaDe(hoja, String(d.folio || ''));
+    if (!fila) return responder({ ok: false, error: 'No encontré ese pedido' });
+    hoja.getRange(fila, 3, 1, p.valores.length).setValues([p.valores]);
+    SpreadsheetApp.flush();
+  } finally {
+    try { candado.releaseLock(); } catch (x) {}
+  }
+  return lista();
+}
+
+function eliminar(d) {
+  const candado = LockService.getScriptLock();
+  try {
+    candado.waitLock(20000);
+    const hoja = obtenerHoja();
+    const fila = filaDe(hoja, String(d.folio || ''));
+    if (fila) { hoja.deleteRow(fila); SpreadsheetApp.flush(); }
   } finally {
     try { candado.releaseLock(); } catch (x) {}
   }

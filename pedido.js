@@ -17,6 +17,8 @@
   async function llamar(cuerpo) {
     if (!P.RECEPTOR) {
       await new Promise(r => setTimeout(r, 300));
+      if (cuerpo.accion === 'eliminar') demo = demo.filter(f => f.folio !== cuerpo.folio);
+      if (cuerpo.accion === 'editar') demo = demo.map(f => f.folio !== cuerpo.folio ? f : { ...f, ...cuerpo, vendedor: P.VENDEDORES[cuerpo.vendedor].nombre, entrega: cuerpo.entrega === 'recoger' ? 'Paso a recogerlos con ' + P.VENDEDORES[cuerpo.vendedor].nombre : P.ENTREGAS[cuerpo.entrega] });
       if (cuerpo.accion === 'estado') demo.forEach(f => { if (cuerpo.folios.includes(f.folio)) { f.estado = cuerpo.estado; if (cuerpo.estado === 'Pedido') f.pedidoMicro = new Date().toISOString(); } });
       return { ok: true, prueba: true, filas: demo.map(f => ({ ...f })), actualizado: new Date().toISOString() };
     }
@@ -172,6 +174,8 @@
         <div class="p-acciones">
           ${/^\d{10}$/.test(f.telefono) ? `<a class="mini wa" target="_blank" rel="noopener" href="https://wa.me/52${esc(f.telefono)}?text=${encodeURIComponent(saludo)}">WhatsApp ${esc(telBonito(f.telefono))}</a>` : ''}
           ${botones.map(([e, t]) => `<button class="mini" data-folio="${esc(f.folio)}" data-estado="${e}">${t}</button>`).join('')}
+          <button class="mini" data-folio="${esc(f.folio)}" data-accion="editar">✎ Editar</button>
+          <button class="mini borrar" data-folio="${esc(f.folio)}" data-accion="eliminar">🗑 Eliminar</button>
         </div>
       </article>`;
     }).join('');
@@ -183,6 +187,21 @@
     catch (err) { if (err.message === 'clave') return salir(); $('#estado').textContent = 'No se pudo guardar. Revisa tu internet e inténtalo de nuevo.'; }
   }
   $('#lista').addEventListener('click', e => {
+    const a = e.target.closest('button[data-accion]');
+    if (a) {
+      const f = filas.find(x => x.folio === a.dataset.folio);
+      if (!f) return;
+      if (a.dataset.accion === 'editar') return abrirEditar(f);
+      if (!confirm(`¿Eliminar por completo el pedido ${f.folio} de ${f.nombre}?
+
+Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
+      a.disabled = true;
+      $('#estado').textContent = 'Eliminando…';
+      llamar({ accion: 'eliminar', folio: f.folio })
+        .then(j => { recibir(j); $('#estado').textContent = `Pedido ${f.folio} eliminado.`; })
+        .catch(err => { if (err.message === 'clave') return salir(); a.disabled = false; $('#estado').textContent = 'No se pudo eliminar. Revisa tu internet e inténtalo de nuevo.'; });
+      return;
+    }
     const b = e.target.closest('button[data-estado]');
     if (!b) return;
     const estado = b.dataset.estado;
@@ -195,6 +214,66 @@
     if (!v.length) return;
     if (!confirm(`¿Marcar ${plural(v.length, 'pedido', 'pedidos')} como ya pedidos a El Vergel?`)) return;
     cambiarEstado(v.map(f => f.folio), 'Pedido', 'Listo: quedaron en «Ya pedidos».');
+  });
+
+  /* ---------- Editar un pedido ---------- */
+  const dlg = $('#editar'), edCant = {};
+  let edFolio = '';
+  const marcar = (name, v) => document.querySelectorAll(`input[name="${name}"]`).forEach(i => { i.checked = i.value === v; });
+  const elegido = name => (document.querySelector(`input[name="${name}"]:checked`) || {}).value || '';
+  function pintarEdCant() {
+    $('#ed-sabores').innerHTML = P.SABORES.map(s => `
+      <div class="ed-sabor"><img src="${s.img}" alt=""><span>${esc(s.corto)}</span>
+        <button type="button" data-s="${s.id}" data-d="-1" aria-label="Uno menos de ${esc(s.corto)}">−</button>
+        <b>${edCant[s.id]}</b>
+        <button type="button" data-s="${s.id}" data-d="1" aria-label="Uno más de ${esc(s.corto)}">+</button></div>`).join('');
+    const n = P.SABORES.reduce((a, s) => a + edCant[s.id], 0);
+    $('#ed-total').textContent = `${plural(n, 'pay', 'pays')} · ${plural(P.bolsitas(n), 'bolsita', 'bolsitas')} · ${P.dinero(P.total(n))}`;
+  }
+  $('#ed-sabores').addEventListener('click', e => {
+    const b = e.target.closest('button[data-s]');
+    if (!b) return;
+    edCant[b.dataset.s] = Math.max(0, Math.min(60, edCant[b.dataset.s] + +b.dataset.d));
+    pintarEdCant();
+  });
+  function abrirEditar(f) {
+    edFolio = f.folio;
+    $('#ed-titulo').textContent = 'Editar pedido ' + f.folio;
+    P.SABORES.forEach(s => { edCant[s.id] = +f[s.id] || 0; });
+    pintarEdCant();
+    marcar('ed-vendedor', String(f.vendedor).toLowerCase() === 'omar' ? 'omar' : 'cristi');
+    $('#ed-nombre').value = f.nombre || '';
+    $('#ed-telefono').value = f.telefono || '';
+    const ent = String(f.entrega || '');
+    const tipo = ent.startsWith('Paso a recogerlos') ? 'recoger' : ent === P.ENTREGAS.domicilio ? 'domicilio' : 'otra';
+    marcar('ed-entrega', tipo);
+    $('#ed-detalle').value = tipo === 'otra' && ent !== P.ENTREGAS.otra && !f.detalle ? ent : (f.detalle || '');
+    marcar('ed-pago', f.pago === 'efectivo' ? 'efectivo' : 'transferencia');
+    $('#ed-notas').value = f.notas || '';
+    $('#ed-error').hidden = true;
+    dlg.showModal();
+  }
+  $('#ed-cancelar').addEventListener('click', () => dlg.close());
+  $('#form-editar').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#ed-error'), g = $('#ed-guardar');
+    const n = P.SABORES.reduce((a, s) => a + edCant[s.id], 0);
+    const fallo = n < 1 ? 'Debe quedar al menos un pay. Si ya no quiere nada, mejor cancela o elimina el pedido.'
+      : $('#ed-nombre').value.trim().length < 2 ? 'Falta el nombre.' : '';
+    if (fallo) { err.textContent = fallo; err.hidden = false; return; }
+    err.hidden = true; g.disabled = true; g.textContent = 'Guardando…';
+    try {
+      recibir(await llamar({
+        accion: 'editar', folio: edFolio, vendedor: elegido('ed-vendedor'), nombre: $('#ed-nombre').value.trim(),
+        telefono: $('#ed-telefono').value, ...edCant, entrega: elegido('ed-entrega'), detalle: $('#ed-detalle').value.trim(),
+        pago: elegido('ed-pago'), notas: $('#ed-notas').value.trim()
+      }));
+      dlg.close();
+      $('#estado').textContent = `Pedido ${edFolio} actualizado.`;
+    } catch (x) {
+      if (x.message === 'clave') { dlg.close(); return salir(); }
+      err.textContent = 'No se pudo guardar. Revisa tu internet e inténtalo de nuevo.'; err.hidden = false;
+    } finally { g.disabled = false; g.textContent = 'Guardar cambios'; }
   });
 
   /* ---------- PDF para Pay's «El Vergel» ---------- */
