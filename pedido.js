@@ -381,7 +381,7 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     t(hora || '—', mitad + ancho / 4, 75, 13, 'bold', 'center');
     const tabla = (op) => doc.autoTable({
       margin: { left: X, right: X, top: 18, bottom: 20 }, theme: 'plain', rowPageBreak: 'avoid',
-      styles: { font: 'Sans', fontSize: 14, textColor: texto, cellPadding: 4, lineColor: [240, 211, 219], lineWidth: { bottom: .3 }, valign: 'middle' },
+      styles: { font: 'Sans', fontSize: 13, textColor: texto, cellPadding: 3, lineColor: [240, 211, 219], lineWidth: { bottom: .3 }, valign: 'middle' },
       headStyles: { fillColor: vino, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 11 },
       footStyles: { fillColor: rosa, textColor: vino, fontStyle: 'bold', fontSize: 16 },
       ...op
@@ -392,31 +392,31 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
       body: P.SABORES.map(s => ['', txt(s.nombre), String(tot[s.id])]),
       foot: [['', 'Total de pays', String(n)]],
       columnStyles: { 0: { cellWidth: 18 }, 2: { halign: 'center', fontStyle: 'bold', cellWidth: 38 } },
-      bodyStyles: { minCellHeight: 14 },
+      bodyStyles: { minCellHeight: 12 },
       didParseCell(d) { if (d.column.index === 2) d.cell.styles.halign = 'center'; },
       didDrawCell(d) {
         const im = d.section === 'body' && d.column.index === 0 && imgs[P.SABORES[d.row.index].id];
         if (!im) return;
         const h = d.cell.height - 3, w = Math.min(d.cell.width - 3, h * im.r), hh = w / im.r;
-        doc.addImage(im.url, 'PNG', d.cell.x + (d.cell.width - w) / 2, d.cell.y + (d.cell.height - hh) / 2, w, hh);
+        doc.addImage(im.url, 'JPEG', d.cell.x + (d.cell.width - w) / 2, d.cell.y + (d.cell.height - hh) / 2, w, hh);
       }
     });
     if (c.tv.length) tabla({
-      startY: doc.lastAutoTable.finalY + 7,
+      startY: doc.lastAutoTable.finalY + 5,
       head: [['Tartas', 'Cantidad']],
       body: c.tv.map(x => [txt(nombreTarta(x)), String(x.cantidad)]),
       columnStyles: { 1: { halign: 'center', fontStyle: 'bold', cellWidth: 38 } },
       didParseCell(d) { if (d.column.index === 1) d.cell.styles.halign = 'center'; }
     });
     tabla({
-      startY: doc.lastAutoTable.finalY + 7,
+      startY: doc.lastAutoTable.finalY + 5,
       head: [['Cuenta', '']],
       body: [
         ...(n ? [[`${plural(n, 'pay', 'pays')} × ${P.dinero(P.COSTO_PAY)}`, P.dinero(c.costoPays)]] : []),
         ...c.tv.map(x => [txt(`${x.cantidad} ${nombreTarta(x).toLowerCase()}`) + (x.costo ? ` × ${P.dinero(x.costo)}` : ''), x.costo ? P.dinero(x.cantidad * x.costo) : 'Por definir'])
       ],
       foot: [['Total a pagar', P.dinero(c.total)]],
-      styles: { font: 'Sans', fontSize: 12, textColor: texto, cellPadding: 3.2, lineColor: [240, 211, 219], lineWidth: { bottom: .3 } },
+      styles: { font: 'Sans', fontSize: 11.5, textColor: texto, cellPadding: 2.6, lineColor: [240, 211, 219], lineWidth: { bottom: .3 } },
       columnStyles: { 1: { halign: 'right', cellWidth: 45 } },
       didParseCell(d) { if (d.column.index === 1) d.cell.styles.halign = 'right'; }
     });
@@ -434,11 +434,11 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
     }
     // Cierre: ¡gracias! con los cuatro sabores
     let y = doc.lastAutoTable.finalY + 12;
-    if (y > H - 48) { doc.addPage(); y = 30; }
+    if (y > H - 40) { doc.addPage(); y = 30; }
     t('¡Muchas gracias!', C, y + 4, 15, 'bold', 'center', vino);
     const lista = P.SABORES.map(s => imgs[s.id]).filter(Boolean), alto = 13;
     let xi = C - lista.reduce((a, im) => a + alto * im.r + 4, -4) / 2;
-    lista.forEach(im => { doc.addImage(im.url, 'PNG', xi, y + 9, alto * im.r, alto); xi += alto * im.r + 4; });
+    lista.forEach(im => { doc.addImage(im.url, 'JPEG', xi, y + 9, alto * im.r, alto); xi += alto * im.r + 4; });
     const pags = doc.getNumberOfPages();
     for (let p = 1; p <= pags; p++) {
       doc.setPage(p).setDrawColor(...vino).setLineWidth(.2).line(M, H - 12, W - M, H - 12);
@@ -460,10 +460,12 @@ Se borra de la lista y de la hoja, y no se puede recuperar.`)) return;
       if (imgs[s.id]) return;
       const im = new Image();
       im.onload = () => {
-        const cv = document.createElement('canvas');
-        cv.width = im.naturalWidth; cv.height = im.naturalHeight;
-        cv.getContext('2d').drawImage(im, 0, 0);
-        try { imgs[s.id] = { url: cv.toDataURL('image/png'), r: im.naturalWidth / im.naturalHeight }; } catch (e) {}
+        // Chica y en JPEG con fondo blanco: el PDF pesa poco y se manda rápido por WhatsApp
+        const cv = document.createElement('canvas'), k = Math.min(1, 220 / im.naturalWidth);
+        cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+        const g = cv.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+        try { imgs[s.id] = { url: cv.toDataURL('image/jpeg', .88), r: cv.width / cv.height }; } catch (e) {}
       };
       im.src = s.img;
     });
