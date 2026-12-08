@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=1">
+<link rel="stylesheet" href="estilos.css?v=3">
 </head>
 <body>
 <header class="portada">
@@ -44,14 +44,10 @@
     </section>
 
     <section class="tarjeta">
-      <h2><span class="num">3</span> Tus datos</h2>
+      <h2><span class="num">3</span> Tu nombre</h2>
       <label class="campo">
-        <span>Tu nombre</span>
+        <span>¿A nombre de quién va el pedido?</span>
         <input id="nombre" name="nombre" autocomplete="name" maxlength="80" required placeholder="Ej. Ana López">
-      </label>
-      <label class="campo">
-        <span>Tu WhatsApp</span>
-        <input id="telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" required placeholder="10 dígitos, ej. 734 123 4567">
       </label>
     </section>
 
@@ -85,7 +81,6 @@
       </label>
     </section>
 
-    <p id="error" class="error" role="alert" hidden></p>
   </form>
 </main>
 
@@ -119,7 +114,7 @@
   <h1 id="gracias-titulo">¡Gracias!</h1>
   <p id="gracias-texto"></p>
   <p class="folio">Tu folio: <b id="folio"></b></p>
-  <p class="ayuda centro">Último paso: mándanos tu pedido por WhatsApp para confirmarte la entrega.</p>
+  <p class="ayuda centro"><b>Último paso:</b> toca el botón verde y envía el mensaje. Así nos llega tu pedido con tu número y te confirmamos la entrega.</p>
   <a class="boton whatsapp" id="wa-1" target="_blank" rel="noopener">Enviar mi pedido</a>
   <button class="enlace" id="otro">Hacer otro pedido</button>
 </main>
@@ -131,6 +126,6 @@
 </footer>
 
 <script src="comun.js?v=3"></script>
-<script src="haz-pedido.js?v=2"></script>
+<script src="haz-pedido.js?v=4"></script>
 </body>
 </html>

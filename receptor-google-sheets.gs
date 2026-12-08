@@ -39,7 +39,6 @@ function nuevoPedido(d) {
   const cant = SABORES.map(s => Math.max(0, Math.min(60, parseInt(d[s], 10) || 0)));
   const pays = cant.reduce((a, b) => a + b, 0);
   if (nombre.length < 2) return responder({ ok: false, error: 'Falta el nombre' });
-  if (telefono.length !== 10) return responder({ ok: false, error: 'Falta el WhatsApp' });
   if (pays < 1) return responder({ ok: false, error: 'Elige al menos un pay' });
   if (!ENTREGAS[d.entrega] || !PAGOS[d.pago]) return responder({ ok: false, error: 'Faltan datos' });
   const candado = LockService.getScriptLock();

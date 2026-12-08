@@ -170,7 +170,7 @@
         <p class="p-entrega">📍 ${esc(entregaTxt(f))}</p>
         ${f.notas ? `<p class="p-notas">📝 ${esc(f.notas)}</p>` : ''}
         <div class="p-acciones">
-          <a class="mini wa" target="_blank" rel="noopener" href="https://wa.me/52${esc(f.telefono)}?text=${encodeURIComponent(saludo)}">WhatsApp ${esc(telBonito(f.telefono))}</a>
+          ${/^\d{10}$/.test(f.telefono) ? `<a class="mini wa" target="_blank" rel="noopener" href="https://wa.me/52${esc(f.telefono)}?text=${encodeURIComponent(saludo)}">WhatsApp ${esc(telBonito(f.telefono))}</a>` : ''}
           ${botones.map(([e, t]) => `<button class="mini" data-folio="${esc(f.folio)}" data-estado="${e}">${t}</button>`).join('')}
         </div>
       </article>`;
