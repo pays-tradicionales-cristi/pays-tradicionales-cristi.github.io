@@ -18,14 +18,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=4">
+<link rel="stylesheet" href="estilos.css?v=5">
 </head>
 <body>
-<audio id="musica" src="musica.mp3" loop preload="auto"></audio>
-<button type="button" id="boton-musica" class="boton-musica" aria-pressed="false" aria-label="Poner la canción">
-  <span class="disco" aria-hidden="true">🎵</span>
-  <span class="ondas" aria-hidden="true"><i></i><i></i><i></i></span>
-</button>
+<audio id="musica" preload="auto"></audio>
+<div class="musica" role="group" aria-label="Canciones">
+  <button type="button" class="boton-musica" data-src="musica.mp3" data-nombre="¡Los Pays de Cristi!" aria-pressed="false" aria-label="Poner «¡Los Pays de Cristi!»">
+    <span class="disco" aria-hidden="true">🎵</span>
+    <span class="ondas" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="nombre-cancion" aria-hidden="true">¡Los Pays de Cristi!</span>
+  </button>
+  <button type="button" class="boton-musica" data-src="musica2.mp3" data-nombre="¡Llegaron los Pays de Cristi!" aria-pressed="false" aria-label="Poner «¡Llegaron los Pays de Cristi!»">
+    <span class="disco" aria-hidden="true">🎶</span>
+    <span class="ondas" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="nombre-cancion" aria-hidden="true">¡Llegaron los Pays de Cristi!</span>
+  </button>
+</div>
 <header class="portada">
   <img class="logo" src="img/logo.webp" alt="Pays Tradicionales Cristi" width="600" height="600">
   <p class="lema">Pays estilo cubilete, hechos en casa con mucho cariño</p>
@@ -136,6 +144,6 @@
 
 <script src="comun.js?v=4"></script>
 <script src="haz-pedido.js?v=6"></script>
-<script src="musica.js?v=2"></script>
+<script src="musica.js?v=3"></script>
 </body>
 </html>
